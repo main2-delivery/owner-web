@@ -1,5 +1,8 @@
 // 백엔드 owner-server dto/store 와 필드 이름을 맞춘다
 
+// 영업 상태 (DUDU-18). 고객 앱과 같은 값
+export type StoreStatus = 'OPEN' | 'PREPARING' | 'PAUSED' | 'CLOSED'
+
 export interface StoreDetail {
   storeId: number
   name: string
