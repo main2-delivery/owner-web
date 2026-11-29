@@ -1,12 +1,12 @@
 import type { OrderStatus } from '../types/common'
 
-// 화면의 상태 탭 6개와 백엔드 OrderStatus 매핑
-export type OrderTab = 'NEW' | 'ACCEPTED' | 'COOKING' | 'COOKED' | 'DONE' | 'REJECTED'
+// 화면의 상태 탭과 백엔드 OrderStatus 매핑
+// 접수하면 ACCEPTED = "조리중" (조리 시작 버튼 없음, COOKING 은 쓰지 않음 — 2026-11-29 팀장 결정)
+export type OrderTab = 'NEW' | 'COOKING' | 'COOKED' | 'DONE' | 'REJECTED'
 
 export const ORDER_TABS: { key: OrderTab; label: string; statuses: OrderStatus[] }[] = [
   { key: 'NEW', label: '신규', statuses: ['PENDING'] },
-  { key: 'ACCEPTED', label: '접수완료', statuses: ['ACCEPTED'] },
-  { key: 'COOKING', label: '조리중', statuses: ['COOKING'] },
+  { key: 'COOKING', label: '조리중', statuses: ['ACCEPTED', 'COOKING'] },
   { key: 'COOKED', label: '조리완료', statuses: ['COOKED'] },
   { key: 'DONE', label: '완료', statuses: ['DELIVERING', 'DELIVERED'] },
   { key: 'REJECTED', label: '거절', statuses: ['REJECTED', 'CANCELED'] },
@@ -14,7 +14,7 @@ export const ORDER_TABS: { key: OrderTab; label: string; statuses: OrderStatus[]
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   PENDING: '신규',
-  ACCEPTED: '접수완료',
+  ACCEPTED: '조리중',
   COOKING: '조리중',
   COOKED: '조리완료',
   DELIVERING: '픽업완료',

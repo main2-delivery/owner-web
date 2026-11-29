@@ -3,33 +3,32 @@ import PageHeader from '../../components/common/PageHeader'
 import SegmentTabs from '../../components/common/SegmentTabs'
 import FilterChips from '../../components/common/FilterChips'
 import StatusChip from '../../components/common/StatusChip'
-import { SALES_TABS } from '../../constants/sales'
-import { MOCK_ORDER_HISTORY } from '../../mocks/sales'
-import { formatWon } from '../../utils/format'
+import { PAYMENT_LABEL, SALES_TABS } from '../../constants/sales'
+import { useOrderHistory } from '../../hooks/sales/useOrderHistory'
+import { formatDateTime, formatWon } from '../../utils/format'
 import type { HistoryPeriod } from '../../types/sales'
 import type { OrderStatus } from '../../types/common'
 
 const PAGE_SIZE = 7
 
-const STATUS_FILTERS: { value: string; label: string; statuses: OrderStatus[] | null }[] = [
-  { value: 'ALL', label: '전체', statuses: null },
-  { value: 'IN_PROGRESS', label: '처리 중', statuses: ['PENDING', 'ACCEPTED', 'COOKING', 'COOKED'] },
-  { value: 'DONE', label: '픽업완료', statuses: ['DELIVERING', 'DELIVERED'] },
-  { value: 'REJECTED', label: '거절·취소', statuses: ['REJECTED', 'CANCELED'] },
+// 서버는 상태를 하나씩 거른다 (Sprint 1 은 배달 단계가 없어 픽업완료는 빠짐)
+const STATUS_FILTERS: { value: OrderStatus | 'ALL'; label: string }[] = [
+  { value: 'ALL', label: '전체' },
+  { value: 'PENDING', label: '신규' },
+  { value: 'ACCEPTED', label: '조리중' },
+  { value: 'COOKED', label: '조리완료' },
+  { value: 'REJECTED', label: '거절' },
+  { value: 'CANCELED', label: '취소' },
 ]
 
-// OWN-20: 주문 내역 (DUDU-31). 연동 시 기간·상태·페이지를 쿼리로 넘긴다. 목업은 오늘 데이터만 있다
+// OWN-20: 주문 내역 (DUDU-31). 기간·상태·페이지를 owner-server 에 쿼리로 넘긴다
 export default function OrderHistoryPage() {
   const [period, setPeriod] = useState<HistoryPeriod>('TODAY')
-  const [status, setStatus] = useState('ALL')
-  const [page, setPage] = useState(1)
+  const [status, setStatus] = useState<OrderStatus | 'ALL'>('ALL')
+  const [page, setPage] = useState(0)
+  const { result, loading, error } = useOrderHistory(period, status === 'ALL' ? undefined : status, page, PAGE_SIZE)
 
-  const statuses = STATUS_FILTERS.find((f) => f.value === status)!.statuses
-  const rows = period === 'TODAY' ? MOCK_ORDER_HISTORY.filter((r) => !statuses || statuses.includes(r.status)) : []
-  const total = rows.reduce((sum, r) => sum + r.totalPrice, 0)
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
-  const current = Math.min(page, pages)
-  const pageRows = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+  const pages = Math.max(1, Math.ceil(result.totalElements / PAGE_SIZE))
 
   return (
     <div className="page">
@@ -42,7 +41,7 @@ export default function OrderHistoryPage() {
             value={period}
             onChange={(p) => {
               setPeriod(p)
-              setPage(1)
+              setPage(0)
             }}
             options={[
               { value: 'TODAY', label: '오늘' },
@@ -55,8 +54,8 @@ export default function OrderHistoryPage() {
             className="input select-chip"
             value={status}
             onChange={(e) => {
-              setStatus(e.target.value)
-              setPage(1)
+              setStatus(e.target.value as OrderStatus | 'ALL')
+              setPage(0)
             }}
             aria-label="상태"
           >
@@ -67,9 +66,7 @@ export default function OrderHistoryPage() {
             ))}
           </select>
         </div>
-        <b className="muted">
-          {rows.length}건 · 합계 {formatWon(total)}
-        </b>
+        <b className="muted">{result.totalElements}건</b>
       </div>
       <section className="card grow table-card">
         <table className="table">
@@ -84,26 +81,26 @@ export default function OrderHistoryPage() {
             </tr>
           </thead>
           <tbody>
-            {pageRows.map((r) => (
-              <tr key={r.orderNo}>
+            {result.orders.map((r) => (
+              <tr key={r.orderId}>
                 <td>
-                  <b>{r.orderNo}</b>
+                  <b>#{r.orderId}</b>
                 </td>
-                <td className="muted">{r.orderedAt}</td>
+                <td className="muted">{formatDateTime(r.orderedAt)}</td>
                 <td>{r.menuSummary}</td>
                 <td className="num">
                   <b>{formatWon(r.totalPrice)}</b>
                 </td>
-                <td className="muted">{r.paymentMethod}</td>
+                <td className="muted">{PAYMENT_LABEL[r.paymentMethod] ?? r.paymentMethod}</td>
                 <td>
                   <StatusChip status={r.status} />
                 </td>
               </tr>
             ))}
-            {pageRows.length === 0 && (
+            {result.orders.length === 0 && (
               <tr>
                 <td colSpan={6} className="empty-cell">
-                  {period === 'TODAY' ? '조건에 맞는 주문이 없어요' : '백엔드 연동 후 지난 주문을 볼 수 있어요'}
+                  {loading ? '불러오는 중이에요' : error ? '주문 내역을 불러오지 못했어요' : '조건에 맞는 주문이 없어요'}
                 </td>
               </tr>
             )}
@@ -111,15 +108,15 @@ export default function OrderHistoryPage() {
         </table>
       </section>
       <nav className="pagination" aria-label="페이지">
-        <button type="button" disabled={current === 1} onClick={() => setPage(current - 1)} aria-label="이전 페이지">
+        <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="이전 페이지">
           ‹
         </button>
-        {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
-          <button key={p} type="button" className={p === current ? 'active' : ''} onClick={() => setPage(p)}>
-            {p}
+        {Array.from({ length: pages }, (_, i) => i).map((p) => (
+          <button key={p} type="button" className={p === page ? 'active' : ''} onClick={() => setPage(p)}>
+            {p + 1}
           </button>
         ))}
-        <button type="button" disabled={current === pages} onClick={() => setPage(current + 1)} aria-label="다음 페이지">
+        <button type="button" disabled={!result.hasNext} onClick={() => setPage(page + 1)} aria-label="다음 페이지">
           ›
         </button>
       </nav>

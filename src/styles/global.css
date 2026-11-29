@@ -390,9 +390,9 @@ h1, h2, h3, p { margin: 0; }
 .kpi .muted { font-size: 14px; }
 .kpi-good { color: var(--green); font-size: 14px; }
 .kpi-bad { color: var(--danger); font-size: 14px; }
-.bar-chart { flex: 1; min-height: 200px; display: flex; gap: 14px; align-items: stretch; }
-.bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
-.bar { width: 28px; min-height: 4px; max-height: calc(100% - 44px); border-radius: 6px 6px 0 0; background: #ffc4ad; }
+.bar-chart { flex: 1; min-height: 200px; display: flex; gap: clamp(4px, 1vw, 14px); align-items: stretch; }
+.bar-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.bar { width: 100%; max-width: 28px; min-height: 4px; max-height: calc(100% - 44px); border-radius: 6px 6px 0 0; background: #ffc4ad; }
 .bar-col.peak .bar { background: var(--primary); }
 .bar-col.future .bar { background: var(--border); }
 .bar-value { font-size: 14px; font-weight: 700; color: var(--text-muted); }
