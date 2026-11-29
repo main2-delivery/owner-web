@@ -1,5 +1,6 @@
 import { MOCK_STORE } from '../../mocks/orders'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
+import { useTodaySummary } from '../../hooks/sales/useTodaySummary'
 
 interface Props {
   isOpen: boolean
@@ -9,6 +10,8 @@ interface Props {
 
 export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
   const { source, store } = useCurrentStore()
+  // 오늘 주문 수는 오늘 요약 API(1분마다 새로고침)의 orderCount
+  const { summary } = useTodaySummary()
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -23,7 +26,7 @@ export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
           {isOpen ? '영업중' : '준비중'}
         </button>
       </div>
-      <div className="topbar-center">오늘 주문 {MOCK_STORE.todayOrderCount}건</div>
+      <div className="topbar-center">오늘 주문 {summary ? summary.orderCount : '…'}건</div>
       <div className="topbar-right">
         <span className="muted">알림음 켜짐</span>
         <span>{MOCK_STORE.ownerName}</span>

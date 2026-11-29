@@ -4,7 +4,7 @@ import { MOCK_BUSINESS_HOURS, MOCK_HOLIDAYS } from '../../mocks/store'
 import { useCurrentStore } from './useCurrentStore'
 import type { BusinessHour, Holiday, StoreCreateRequest, StoreDetail } from '../../types/store'
 
-// 가게 정보는 owner-server(storeApi)와 연동한다. 영업시간·휴무일·입점 신청은 아직 목업
+// 가게 정보·입점 신청은 owner-server(storeApi)와 연동한다. 영업시간·휴무일은 아직 목업
 const hours = createMockStore<BusinessHour[]>(MOCK_BUSINESS_HOURS)
 const holidays = createMockStore<Holiday[]>(MOCK_HOLIDAYS)
 const autoSwitch = createMockStore(true)
@@ -26,7 +26,7 @@ export function useStoreInfo() {
         minOrderAmount: next.minOrderAmount,
         deliveryFee: next.deliveryFee,
         deliveryRadiusM: next.deliveryRadiusM,
-        // blob: 미리보기 주소는 서버에 보내지 않는다 (이미지 업로드 API 전)
+        // 서버가 꺼져 있을 때 생긴 blob: 미리보기 주소는 서버에 보내지 않는다
         logoUrl: next.logoUrl?.startsWith('blob:') ? store.logoUrl : next.logoUrl,
       })
       setStore({ ...next, ...saved })
@@ -47,8 +47,33 @@ export function useBusinessHours() {
 }
 
 export function useStoreApplication() {
+  const { source } = useCurrentStore()
   return {
     application: useMockStore(application),
-    apply: (req: StoreCreateRequest) => application.set({ ...req, appliedAt: '2026.11.25 14:20' }),
+    // 입점 신청 (POST /owner/stores, DUDU-17). 신청 API 에 없는 최소 주문 금액·대표 이미지는 만든 뒤 가게 수정으로 저장한다
+    apply: async (req: StoreCreateRequest, extra: { minOrderAmount: number | null; logoUrl: string | null }) => {
+      if (source === 'api') {
+        const { storeId } = await storeApi.apply(req)
+        const logoUrl = extra.logoUrl?.startsWith('blob:') ? null : extra.logoUrl
+        if (extra.minOrderAmount != null || logoUrl) {
+          const created = await storeApi.getStore(storeId)
+          await storeApi.updateStore(storeId, {
+            phone: created.phone ?? req.phone,
+            openTime: created.openTime,
+            closeTime: created.closeTime,
+            minOrderAmount: extra.minOrderAmount ?? created.minOrderAmount,
+            deliveryFee: created.deliveryFee,
+            deliveryRadiusM: created.deliveryRadiusM,
+            logoUrl: logoUrl ?? created.logoUrl,
+          })
+        }
+      }
+      const now = new Date()
+      const pad = (n: number) => String(n).padStart(2, '0')
+      application.set({
+        ...req,
+        appliedAt: `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+      })
+    },
   }
 }

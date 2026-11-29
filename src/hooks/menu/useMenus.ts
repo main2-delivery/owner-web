@@ -13,7 +13,7 @@ let loadedKey: string | null = null
 
 const FLAGS: MenuFlag[] = ['soldOut', 'hidden', 'representative']
 
-// 이미지 업로드 API 전이라, 브라우저 안에서만 열리는 blob: 미리보기 주소는 서버에 보내지 않고 기존 값을 유지한다
+// 사진은 ImagePicker 가 서버에 올린 주소를 쓴다. 서버가 꺼져 있을 때 생긴 blob: 미리보기 주소만 보내지 않고 기존 값을 유지한다
 const persistableImage = (next: string | null, prev: string | null) => (next?.startsWith('blob:') ? prev : next)
 
 const toRequest = (m: Menu, prevImage: string | null) => ({
