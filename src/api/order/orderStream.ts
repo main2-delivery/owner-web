@@ -43,17 +43,31 @@ export function subscribeOrders(storeId: number, handlers: OrderStreamHandlers) 
     }
   }
 
+  // 다시 연결하기 전에 로그인 상태 확인. /auth/me 는 axios 인터셉터가 자동 재발급을 하지 않는 주소라서
+  // 액세스 토큰 만료(AUTH_TOKEN_EXPIRED)면 여기서 직접 재발급한 뒤 연결한다
+  const ensureLoggedIn = async () => {
+    try {
+      await authApi.me()
+    } catch (e) {
+      if (axios.isAxiosError(e) && e.response?.status === 401 && e.response.data?.error?.code === 'AUTH_TOKEN_EXPIRED') {
+        await authApi.refresh()
+        return
+      }
+      throw e
+    }
+  }
+
   const scheduleReconnect = () => {
     if (stopped) return
     retryTimer = setTimeout(() => {
-      authApi
-        .me()
+      ensureLoggedIn()
         .then(() => {
           if (!stopped) connect()
         })
         .catch((e) => {
-          // 서버에 아예 연결이 안 되면 다시 시도, 로그인이 풀린 것(401)은 인터셉터가 로그인 화면으로 보낸다
+          // 서버에 아예 연결이 안 되면 다시 시도. 재발급까지 실패(로그인이 풀림)하면 멈추고, 다음 화면 요청에서 로그인 화면으로 간다
           if (axios.isAxiosError(e) && !e.response) scheduleReconnect()
+          else handlers.onConnectionChange?.(false)
         })
     }, RETRY_MS)
   }

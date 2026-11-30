@@ -7,6 +7,7 @@ import Pill from '../../components/common/Pill'
 import ImagePicker from '../../components/common/ImagePicker'
 import { useStoreApplication } from '../../hooks/store/useStoreInfo'
 import { useStoreCategories } from '../../hooks/store/useStoreCategories'
+import { useAuth } from '../../hooks/auth/useAuth'
 import { apiErrorMessage } from '../../utils/apiError'
 import type { StoreCreateRequest } from '../../types/store'
 
@@ -22,7 +23,7 @@ export default function StoreApplyPage() {
 }
 
 function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: ApplyExtra) => Promise<void> }) {
-  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', ownerName: '', businessNumber: '', minOrderAmount: '', address: '' })
+  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', businessNumber: '', minOrderAmount: '', address: '' })
   const [image, setImage] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [sending, setSending] = useState(false)
@@ -30,6 +31,8 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: Ap
   // 가게 카테고리는 서버 목록에서 필수로 고른다 (고객 앱 홈 카테고리·가게 목록 거르기와 같은 값)
   const { categories, loading: categoriesLoading } = useStoreCategories()
   const noCategories = !categoriesLoading && categories.length === 0
+  // 대표자명은 회원가입 때 받은 점주 이름을 쓴다 (입점 신청 API 에는 칸이 없어 보내지 않음)
+  const { owner } = useAuth()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
   const errors: Partial<Record<keyof typeof form, string>> = {}
@@ -102,7 +105,7 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: Ap
               {show('categoryId') && <span className="field-error">{show('categoryId')}</span>}
             </label>
             <TextField label="가게 전화번호" value={form.phone} onChange={set('phone')} placeholder="031-000-0000" error={show('phone')} />
-            <TextField label="대표자명" value={form.ownerName} onChange={set('ownerName')} placeholder="김사장" />
+            <TextField label="대표자명" value={owner?.name ?? ''} disabled placeholder="회원가입 때 입력한 이름" />
             <TextField label="사업자등록번호" value={form.businessNumber} onChange={set('businessNumber')} placeholder="000-00-00000" error={show('businessNumber')} />
             <TextField label="최소 주문 금액" value={form.minOrderAmount} onChange={set('minOrderAmount')} inputMode="numeric" placeholder="12000" suffix="원" error={show('minOrderAmount')} />
           </div>
