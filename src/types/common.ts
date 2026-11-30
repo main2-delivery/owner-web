@@ -16,5 +16,9 @@ export type OrderStatus =
 export interface ApiResponse<T> {
   success: boolean
   data: T
-  error: { code: string; message: string } | null
+  error: {
+    code: string
+    message: string
+    fieldErrors?: { field: string; reason: string }[] // 입력값 검사 실패(COMMON_INVALID_INPUT) 때 칸별 이유
+  } | null
 }
