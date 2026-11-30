@@ -77,6 +77,9 @@ h1, h2, h3, p { margin: 0; }
 .login-logo { color: var(--primary); font-size: 40px; font-weight: 900; text-align: center; }
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 700; }
 .login-foot { margin-top: 24px; }
+.login-switch { text-align: center; }
+.login-switch a { color: var(--primary); font-weight: 700; text-decoration: none; margin-left: 4px; }
+.auth-checking { height: 100%; display: flex; align-items: center; justify-content: center; }
 
 /* ---------- 주문판 레이아웃 ---------- */
 .board { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
