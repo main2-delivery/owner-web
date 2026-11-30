@@ -14,6 +14,7 @@ export const storeApi = {
     client.get<ApiResponse<StoreDetail>>(`/owner/stores/${storeId}`).then((r) => r.data.data),
   updateStore: (storeId: number, req: StoreUpdateRequest) =>
     client.put<ApiResponse<StoreDetail>>(`/owner/stores/${storeId}`, req).then((r) => r.data.data),
+  // 영업 상태 OPEN · PREPARING · PAUSED · CLOSED (DUDU-18). 영업시간이 없으면 OPEN 은 400
   changeStatus: (storeId: number, status: StoreStatus) =>
     client
       .patch<ApiResponse<{ storeId: number; status: StoreStatus }>>(`/owner/stores/${storeId}/status`, { status })

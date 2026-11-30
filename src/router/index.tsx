@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import LoginPage from '../pages/auth/LoginPage'
 import SignupPage from '../pages/auth/SignupPage'
-import RequireAuth from '../components/layout/RequireAuth'
+import RequireAuth from '../components/auth/RequireAuth'
 import OwnerLayout from '../components/layout/OwnerLayout'
 import OrderBoardPage from '../pages/order/OrderBoardPage'
 import MenuListPage from '../pages/menu/MenuListPage'
@@ -18,14 +18,15 @@ import StoreApplyPage from '../pages/store/StoreApplyPage'
 import BusinessHoursPage from '../pages/store/BusinessHoursPage'
 
 export const router = createBrowserRouter([
-  { path: '/', element: <Navigate to="/orders" replace /> },
+  { path: '/', element: <Navigate to="/login" replace /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignupPage /> },
   {
-    // 로그인해야 들어오고, 화면은 모두 상단 바 + 내비 바 안에 그린다
+    // 로그인해야 들어갈 수 있는 화면 (로그인 안 했으면 /login 으로)
     element: <RequireAuth />,
     children: [
       {
+        // 로그인 후 화면은 모두 상단 바 + 내비 바 안에 그린다
         element: <OwnerLayout />,
         children: [
           { path: '/orders', element: <OrderBoardPage /> },

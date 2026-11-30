@@ -1,36 +1,38 @@
 import { useEffect } from 'react'
 import { createMockStore, useMockStore } from '../../utils/mockStore'
 import { storeApi } from '../../api/store/storeApi'
+import { MOCK_STORE_DETAIL } from '../../mocks/store'
 import type { StoreDetail } from '../../types/store'
 
-// loading: 불러오는 중 · ready: 관리할 가게 있음 · none: 아직 가게가 없음(입점 신청 필요) · error: 서버 오류
-export type StoreState = 'loading' | 'ready' | 'none' | 'error'
+// api: owner-server 에서 받은 실제 가게 · mock: 서버가 꺼져 있거나 내 가게가 없어 목업으로 보여 주는 중
+export type DataSource = 'loading' | 'api' | 'mock'
 
 interface CurrentStore {
-  state: StoreState
-  store: StoreDetail | null
+  source: DataSource
+  store: StoreDetail
 }
 
-// 모든 화면이 같이 보는 "지금 관리 중인 가게": 로그인한 업주의 가게 중 첫 번째.
-// (가게가 여러 개인 업주의 가게 고르기는 아직 없음)
-const current = createMockStore<CurrentStore>({ state: 'loading', store: null })
+// 모든 화면이 같이 보는 "지금 관리 중인 가게".
+// 로그인한 점주의 가게 중 VITE_TEST_STORE_ID 가게(없으면 첫 가게)를 불러온다
+const current = createMockStore<CurrentStore>({ source: 'loading', store: MOCK_STORE_DETAIL })
 let started = false
 
 async function load() {
-  current.set({ state: 'loading', store: null })
   try {
-    const [first] = await storeApi.getMyStores()
-    if (!first) return current.set({ state: 'none', store: null })
-    current.set({ state: 'ready', store: await storeApi.getStore(first.storeId) })
+    const stores = await storeApi.getMyStores()
+    const preferred = Number(import.meta.env.VITE_TEST_STORE_ID)
+    const target = stores.find((s) => s.storeId === preferred) ?? stores[0]
+    if (!target) throw new Error('연결된 가게가 없어요')
+    current.set({ source: 'api', store: await storeApi.getStore(target.storeId) })
   } catch {
-    current.set({ state: 'error', store: null })
+    current.set({ source: 'mock', store: MOCK_STORE_DETAIL })
   }
 }
 
-// 로그아웃하면 다음 로그인 때 그 업주의 가게를 새로 불러오게 한다
+// 로그아웃·다른 계정 로그인 때 이전 점주의 가게를 지우고, 다음 화면에서 다시 불러오게 한다
 export function resetCurrentStore() {
   started = false
-  current.set({ state: 'loading', store: null })
+  current.set({ source: 'loading', store: MOCK_STORE_DETAIL })
 }
 
 export function useCurrentStore() {
@@ -42,14 +44,6 @@ export function useCurrentStore() {
   const state = useMockStore(current)
   return {
     ...state,
-    reload: load,
-    setStore: (store: StoreDetail) => current.set({ state: 'ready', store }),
+    setStore: (store: StoreDetail) => current.set((prev) => ({ ...prev, store })),
   }
-}
-
-// OwnerLayout 이 가게가 준비된 뒤에만 화면을 그리므로, 그 안의 화면은 이걸로 가게를 바로 쓴다
-export function useStore() {
-  const { store, setStore } = useCurrentStore()
-  if (!store) throw new Error('useStore 는 가게가 준비된 화면에서만 쓸 수 있어요')
-  return { store, setStore }
 }

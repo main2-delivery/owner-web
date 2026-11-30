@@ -1,59 +1,51 @@
-import { useEffect } from 'react'
-import { createMockStore, useMockStore } from '../../utils/mockStore'
 import { authApi } from '../../api/auth/authApi'
-import { setSessionExpiredHandler } from '../../api/client'
+import { setUnauthorizedHandler } from '../../api/client'
+import { createMockStore, useMockStore } from '../../utils/mockStore'
 import { resetCurrentStore } from '../store/useCurrentStore'
 import type { OwnerLoginRequest, OwnerMe } from '../../types/auth'
 
-// checking: 앱을 열고 /me 로 로그인 여부를 확인하는 중 · in: 로그인됨 · out: 로그인 필요
-type SessionStatus = 'checking' | 'in' | 'out'
+// 로그인 상태. checking: 새로고침 직후 /me 로 확인 중 · in: 로그인됨 · out: 로그인 안 됨
+export type AuthStatus = 'checking' | 'in' | 'out'
 
-interface Session {
-  status: SessionStatus
+interface AuthState {
+  status: AuthStatus
   owner: OwnerMe | null
 }
 
-const session = createMockStore<Session>({ status: 'checking', owner: null })
-let checked = false
+const auth = createMockStore<AuthState>({ status: 'checking', owner: null })
 
-const signOut = () => {
-  resetCurrentStore()
-  session.set({ status: 'out', owner: null })
-}
-
-// 재발급까지 실패하면(리프레시 만료·폐기) 로그인 화면으로 보낸다. RequireAuth 가 status 를 보고 이동
-setSessionExpiredHandler(() => {
-  if (session.get().status === 'in') signOut()
+// 다른 API 가 401 로 실패하면(재발급까지 실패) 로그아웃 상태로 바꾼다 → RequireAuth 가 로그인 화면으로 보냄
+setUnauthorizedHandler(() => {
+  if (auth.get().status === 'in') resetCurrentStore()
+  auth.set({ status: 'out', owner: null })
 })
 
-async function check() {
+// 새로고침해도 쿠키는 남아 있으므로 /me 로 로그인 여부를 확인한다 (만료면 client 가 재발급까지 시도)
+export async function checkLogin() {
   try {
-    session.set({ status: 'in', owner: await authApi.me() })
+    const owner = await authApi.me()
+    auth.set({ status: 'in', owner })
   } catch {
-    session.set({ status: 'out', owner: null })
+    auth.set({ status: 'out', owner: null })
+  }
+}
+
+export async function login(req: OwnerLoginRequest) {
+  await authApi.login(req)
+  resetCurrentStore() // 다른 계정으로 바꿔 로그인해도 이전 가게가 남지 않게
+  const owner = await authApi.me()
+  auth.set({ status: 'in', owner })
+}
+
+export async function logout() {
+  try {
+    await authApi.logout() // 서버가 리프레시 토큰을 지우고 쿠키를 만료시킨다
+  } finally {
+    resetCurrentStore()
+    auth.set({ status: 'out', owner: null })
   }
 }
 
 export function useAuth() {
-  useEffect(() => {
-    if (checked) return
-    checked = true
-    void check()
-  }, [])
-  const state = useMockStore(session)
-  return {
-    ...state,
-    login: async (req: OwnerLoginRequest) => {
-      await authApi.login(req)
-      session.set({ status: 'in', owner: await authApi.me() })
-    },
-    // 서버는 토큰이 이상해도 항상 200. 네트워크 오류여도 화면은 로그아웃 상태로 둔다
-    logout: async () => {
-      try {
-        await authApi.logout()
-      } finally {
-        signOut()
-      }
-    },
-  }
+  return useMockStore(auth)
 }

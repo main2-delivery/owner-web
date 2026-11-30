@@ -6,8 +6,10 @@
 1. Node 22 이상 설치
 2. `npm install`
 3. `cp .env.example .env.local` (기본값 그대로 써도 된다)
-4. 백엔드 `owner-server` 실행 (backend 저장소 README 참고). 로그인 토큰을 Redis에 저장하므로 `ddip-redis` 컨테이너도 켜져 있어야 한다
-5. `npm run dev` → http://localhost:5173 → 회원가입 후 로그인
+4. 백엔드 `owner-server` 실행 (backend 저장소 README 참고)
+   - 로그인 토큰을 Redis에 저장하므로 `ddip-redis` 컨테이너도 켜져 있어야 한다 (꺼져 있으면 로그인이 500)
+   - 입점 신청은 주소를 카카오 API로 좌표로 바꾸므로 백엔드 `.env`에 `KAKAO_REST_API_KEY`가 있어야 한다
+5. `npm run dev` → http://localhost:5173
 
 | 명령 | 용도 |
 |---|---|
@@ -20,14 +22,8 @@
 - 모든 호출은 `src/api/client.ts`의 `client`(axios)를 쓴다.
 - `/api/...` 요청은 vite 프록시가 `OWNER_API_URL`(기본 `http://localhost:8082`)로 넘긴다. 로컬에서 CORS 설정이 필요 없다.
 
-## 로그인
-백엔드 `docs/auth.md` 기준. 토큰은 HttpOnly 쿠키(`access_token` 30분, `refresh_token` 7일)라 JS에서 읽거나 저장하지 않는다.
-- `hooks/auth/useAuth.ts`: 앱을 열 때 `GET /api/owner/auth/me`로 로그인 여부를 확인하고, 로그인·로그아웃을 처리한다.
-- `components/layout/RequireAuth.tsx`: 로그인 안 했으면 `/login`으로 보내고, 로그인 뒤 원래 주소로 돌아온다.
-- `api/client.ts`: 401이 오면 `POST /api/owner/auth/refresh`로 한 번 재발급하고 원래 요청을 다시 보낸다. 재발급도 실패하면 로그인 화면으로 간다.
-  - 액세스 쿠키 수명이 토큰 수명과 같아서 만료되면 브라우저가 쿠키를 먼저 지운다. 그래서 서버는 `AUTH_TOKEN_EXPIRED`가 아니라 `COMMON_UNAUTHORIZED`를 주므로, 코드와 상관없이 첫 401은 재발급을 시도한다.
-- 회원가입(`/signup`)을 마치면 로그인 화면으로 가고 아이디가 채워져 있다.
-- 백엔드 개발용 헤더(`X-Test-User-Id`)는 더 이상 쓰지 않는다.
+## 로그인 없이 테스트하기
+`.env.local`의 `VITE_TEST_USER_ID`, `VITE_TEST_ROLE` 값이 백엔드의 `X-Test-User-Id`, `X-Test-Role` 헤더로 자동으로 붙는다.
 
 ## 화면
 디자인: Figma `점주 웹` 페이지 (OWN-01 ~ OWN-24)
@@ -36,10 +32,9 @@
 
 | 경로 | 화면 | 디자인 | Jira |
 |---|---|---|---|
-| `/login` | 로그인 | OWN-01 | 13, 32 |
-| `/signup` | 회원가입 | | 13 |
+| `/login` | 로그인 | OWN-01 | |
 | `/orders` | 주문판 (신규 팝업, 접수, 거절, 조리, 픽업, 영업 상태, 자동 취소 카운트다운, 조리 시간 추천) | OWN-02 ~ OWN-11, OWN-24 | 51, 67, 68, 43 |
-| `/store/apply` | 입점 신청 (가게가 없으면 로그인 뒤 여기로 온다) | OWN-12 | 49, 17 |
+| `/store/apply` | 입점 신청 → 심사 중 | OWN-12 | 49, 17 |
 | `/store` | 가게 정보 | OWN-13 | 49, 17, 18 |
 | `/store/hours` | 영업시간·브레이크·휴무, 자동 전환 | OWN-14 | 66 |
 | `/menus` | 메뉴 목록 (대표·품절·숨김, 한정 수량 모달) | OWN-15, OWN-16 | 50, 15, 27, 64 |
@@ -50,18 +45,19 @@
 
 주문판 상태 탭과 백엔드 `OrderStatus` 매핑은 `src/constants/order.ts`에 있다.
 
-### 백엔드 연동 현황
-- **연동함**: 로그인·회원가입·로그아웃, 가게 정보(대표 사진, 전화번호, 최소 주문 금액, 배달팁, 여는·닫는 시간), 영업 상태(상단 바 칩: 영업중 ↔ 영업종료), 입점 신청, 이미지 업로드, 메뉴 목록·등록·수정·삭제·복사와 대표·품절·숨김, 리뷰 목록과 답글 작성·수정·삭제.
-- 서버가 꺼져 있으면 목업으로 대신 보여 주지 않고 오류 안내를 띄운다.
-- `hooks/store/useCurrentStore.ts`가 로그인한 업주의 첫 가게를 불러온다. 가게가 없으면 입점 신청 화면으로 보낸다 (가게 고르기는 아직 없음).
-- 사진은 고르자마자 `POST /api/owner/images`로 올리고, 받은 주소를 각 화면의 저장 버튼에서 가게 `logoUrl`·메뉴 `imageUrl`로 저장한다.
-- 영업을 시작하려면 가게 정보에 여는·닫는 시간이 있어야 한다 (서버 규칙).
-- 입점 신청은 주소를 카카오 API로 좌표로 바꾸므로, 백엔드 `.env`에 `KAKAO_REST_API_KEY`가 있어야 한다.
-- 수집 가게는 `owner_id`가 비어 있다. 실제 가게 데이터로 보려면 로컬 DB에서 가입한 업주에게 가게를 연결한다:
+### 목업과 백엔드 연동
+- **가게 정보·메뉴·리뷰는 owner-server와 연동한다.** `hooks/store/useCurrentStore.ts`가 `X-Test-User-Id` 점주의 가게(`VITE_TEST_STORE_ID`, 없으면 첫 가게)를 불러오고, 가게 정보(`storeApi`), 메뉴 목록·등록·수정·삭제·복사와 대표·품절·숨김(`menuApi`), 리뷰 목록과 답글 작성·수정·삭제(`reviewApi`)가 실제 DB를 읽고 쓴다.
+- 서버가 꺼져 있거나 점주에게 연결된 가게가 없으면 `src/mocks/` 목업으로 보여 주고, 상단 바 가게 이름 옆에 `목업`이 붙는다.
+- 수집 가게는 `owner_id`가 비어 있어서, 로컬 DB에서 테스트 점주에게 가게 하나를 연결해야 실제 데이터가 보인다:
   ```sql
-  UPDATE store SET owner_id = (SELECT owner_id FROM owner WHERE login_id = '<내 아이디>') WHERE store_id = <가게 id>;
+  UPDATE store SET owner_id = 1 WHERE store_id = <가게 id>;  -- owner 테이블에 1번 점주가 있어야 한다
   ```
-- **아직 목업**: 주문판·오늘 요약·주문 내역(주문 API는 백엔드에 생겼고 다음 단계에 연동), 요일별 영업시간·휴무일, 메뉴 한정 수량·카테고리, 가게 소개·포장 할인, 리뷰 사진·주문 정보, 재고·발주. 타입(`types/*.ts`)에 화면이 기대하는 필드를 적어 두었다.
+- 메뉴 한정 수량·카테고리, 가게 소개·포장 할인, 리뷰 사진·주문 정보, 요일별 영업시간·휴무일은 백엔드 API가 없어 화면에서만 바뀐다.
+- **사진은 `ImagePicker`가 고르는 즉시 owner-server에 올리고**(`imageApi`, `POST /api/owner/images`) 받은 주소를 가게 대표 이미지·메뉴 사진에 저장한다. 서버가 꺼져 있으면 브라우저 임시 주소(`blob:`)로 미리보기만 하고 서버에는 보내지 않는다.
+- **상단 바 영업중/준비중**은 가게의 실제 영업 상태(OPEN·PREPARING)이고 누르면 서버에 저장한다. 영업시간이 비어 있으면 영업중으로 바꿀 수 없다(서버가 거절, 토스트로 안내).
+- **입점 신청**은 `storeApi.apply`로 보내고, 신청 API에 없는 최소 주문 금액·대표 이미지는 만든 뒤 가게 수정으로 저장한다. 서버 카테고리 목록이 비어 있어 업종 카테고리는 아직 고를 수 없다.
+- **주문판·오늘 요약·주문 내역은 owner-server와 연동한다** (`orderApi`). 주문판은 진행 중 주문을 5초마다 다시 불러오고(쿠키 인증 전이라 SSE 대신), 접수·거절·조리 완료를 서버에 보낸다. 접수하면 바로 "조리중"이고 조리 시작·픽업·시간 추가 버튼은 서버 API가 생기면 붙인다.
+- 영업시간, 한정 수량, 재고·발주는 백엔드가 아직 없다. 타입(`types/*.ts`)에 화면이 기대하는 필드를 적어 두었다.
 
 ## 폴더 규칙
 백엔드처럼 계층 먼저, 그 안에서 기능 폴더로 나눈다.

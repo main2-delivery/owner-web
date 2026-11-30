@@ -15,7 +15,8 @@ const toTime = (v: string) => (v ? `${v}:00` : null)
 
 // OWN-13: 가게 정보. storeApi.getStore / updateStore (PUT /api/owner/stores/{id}). 이름·주소·업종은 서버에서 수정 불가
 export default function StoreInfoPage() {
-  const { store, save } = useStoreInfo()
+  const { source, store, save } = useStoreInfo()
+  if (source === 'loading') return <div className="page center muted">가게 정보를 불러오는 중이에요</div>
   // 가게가 바뀌면 입력 중이던 값을 새로 시작한다
   return <StoreInfoForm key={store.storeId} store={store} save={save} />
 }
@@ -68,7 +69,7 @@ function StoreInfoForm({ store, save }: { store: StoreDetail; save: (next: Store
             <TextField label="배달팁" suffix="원" inputMode="numeric" value={draft.deliveryFee.toLocaleString()} onChange={(e) => setDraft({ ...draft, deliveryFee: toNumber(e.target.value) })} />
             <TextField label="업종 카테고리" value={draft.categoryName ?? ''} disabled />
             <TextField label="포장 할인" suffix="원" inputMode="numeric" value={(draft.takeoutDiscount ?? 0).toLocaleString()} onChange={(e) => setDraft({ ...draft, takeoutDiscount: toNumber(e.target.value) })} />
-            {/* 영업을 시작하려면 여는·닫는 시간이 있어야 한다 (서버 규칙). 요일별 영업시간은 영업시간 화면(백엔드 미구현) */}
+            {/* 영업을 시작하려면 여는·닫는 시간이 있어야 한다 (서버 STORE_OPEN_REQUIREMENTS_NOT_MET). 요일별 영업시간은 영업시간 화면(백엔드 미구현) */}
             <TextField label="여는 시간" type="time" value={draft.openTime?.slice(0, 5) ?? ''} onChange={(e) => setDraft({ ...draft, openTime: toTime(e.target.value) })} />
             <TextField label="닫는 시간" type="time" value={draft.closeTime?.slice(0, 5) ?? ''} onChange={(e) => setDraft({ ...draft, closeTime: toTime(e.target.value) })} />
           </div>

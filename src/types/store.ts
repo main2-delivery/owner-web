@@ -1,6 +1,6 @@
 // 백엔드 owner-server dto/store 와 필드 이름을 맞춘다
 
-// 영업 상태 (owner-server StoreStatus). 입점 직후는 PREPARING
+// 영업 상태 (DUDU-18). 고객 앱과 같은 값
 export type StoreStatus = 'OPEN' | 'PREPARING' | 'PAUSED' | 'CLOSED'
 
 export interface StoreDetail {
@@ -16,7 +16,7 @@ export interface StoreDetail {
   deliveryRadiusM: number
   openTime: string | null // HH:mm:ss, 수집 가게는 null
   closeTime: string | null
-  status: StoreStatus
+  status: string // PENDING(심사 중) · OPEN · CLOSED ...
   logoUrl: string | null
   // 아래는 백엔드에 아직 없는 화면 전용 값
   description?: string
