@@ -1,6 +1,6 @@
 import type { Order } from '../../types/order'
 import OrderRow from './OrderRow'
-import { MOCK_STORE } from '../../mocks/orders'
+import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 
 interface Props {
   orders: Order[]
@@ -8,7 +8,9 @@ interface Props {
   onSelect: (id: number) => void
 }
 
+// 주문 목록 + 아래 가게 이름·주소 (로그인한 점주의 실제 가게, 서버가 꺼져 있으면 목업 가게)
 export default function OrderList({ orders, selectedId, onSelect }: Props) {
+  const { source, store } = useCurrentStore()
   return (
     <div className="order-list">
       {orders.length === 0 ? (
@@ -21,9 +23,11 @@ export default function OrderList({ orders, selectedId, onSelect }: Props) {
           <OrderRow key={o.id} order={o} selected={o.id === selectedId} onSelect={() => onSelect(o.id)} />
         ))
       )}
-      <p className="store-footer muted">
-        {MOCK_STORE.name} · {MOCK_STORE.address}
-      </p>
+      {source !== 'loading' && (
+        <p className="store-footer muted">
+          {store.name} · {store.address}
+        </p>
+      )}
     </div>
   )
 }
