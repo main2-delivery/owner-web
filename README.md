@@ -7,6 +7,8 @@
 2. `npm install`
 3. `cp .env.example .env.local` (기본값 그대로 써도 된다)
 4. 백엔드 `owner-server` 실행 (backend 저장소 README 참고)
+   - 로그인 토큰을 Redis에 저장하므로 `ddip-redis` 컨테이너도 켜져 있어야 한다 (꺼져 있으면 로그인이 500)
+   - 입점 신청은 주소를 카카오 API로 좌표로 바꾸므로 백엔드 `.env`에 `KAKAO_REST_API_KEY`가 있어야 한다
 5. `npm run dev` → http://localhost:5173
 
 | 명령 | 용도 |

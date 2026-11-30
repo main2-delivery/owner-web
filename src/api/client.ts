@@ -31,20 +31,19 @@ function refreshOnce() {
 
 type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean }
 
-// 401 처리
-// - AUTH_TOKEN_EXPIRED(액세스 30분 만료): 재발급 후 원래 요청을 한 번 더 보낸다
-// - 그 밖의 401(재발급 실패·잘못된 토큰·로그인 안 함): 로그인 화면으로
+// 401 처리: 처음 받은 401 은 코드와 상관없이 재발급 후 원래 요청을 한 번 더 보낸다. 재발급도 실패하면 로그인 화면으로
+// AUTH_TOKEN_EXPIRED 만 보면 안 되는 이유: access_token 쿠키 Max-Age 가 토큰 수명(30분)과 같아서, 만료되면 브라우저가
+// 쿠키를 먼저 지운다. 그러면 서버는 토큰이 없다고 보고 COMMON_UNAUTHORIZED 를 준다 (실제로 EXPIRED 는 거의 오지 않음)
 client.interceptors.response.use(
   (res) => res,
   async (error: AxiosError<ApiResponse<unknown>>) => {
     const config = error.config as RetryConfig | undefined
     const status = error.response?.status
-    const code = error.response?.data?.error?.code
     const isAuthCall = config?.url?.startsWith('/owner/auth/') ?? false
 
     if (status !== 401 || !config || isAuthCall) return Promise.reject(error)
 
-    if (code === 'AUTH_TOKEN_EXPIRED' && !config._retried) {
+    if (!config._retried) {
       config._retried = true
       try {
         await refreshOnce()
