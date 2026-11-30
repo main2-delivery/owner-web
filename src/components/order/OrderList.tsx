@@ -1,6 +1,6 @@
 import type { Order } from '../../types/order'
 import OrderRow from './OrderRow'
-import { MOCK_STORE } from '../../mocks/orders'
+import { useStore } from '../../hooks/store/useCurrentStore'
 
 interface Props {
   orders: Order[]
@@ -9,6 +9,7 @@ interface Props {
 }
 
 export default function OrderList({ orders, selectedId, onSelect }: Props) {
+  const { store } = useStore()
   return (
     <div className="order-list">
       {orders.length === 0 ? (
@@ -22,7 +23,7 @@ export default function OrderList({ orders, selectedId, onSelect }: Props) {
         ))
       )}
       <p className="store-footer muted">
-        {MOCK_STORE.name} · {MOCK_STORE.address}
+        {store.name} · {store.address}
       </p>
     </div>
   )

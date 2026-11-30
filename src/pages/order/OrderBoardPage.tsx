@@ -75,9 +75,9 @@ export default function OrderBoardPage() {
       {!isOpen && (
         <Banner
           tone="muted"
-          message="지금은 준비중이라 새 주문을 받지 않아요"
+          message="지금은 영업 중이 아니라 새 주문을 받지 않아요"
           actionLabel="영업 시작"
-          onAction={() => setIsOpen(true)}
+          onAction={() => void setIsOpen(true)}
         />
       )}
       {isOpen && delayed && oldest && (

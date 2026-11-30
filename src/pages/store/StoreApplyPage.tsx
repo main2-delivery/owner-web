@@ -3,45 +3,62 @@ import { useNavigate } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
 import TextField from '../../components/common/TextField'
 import Button from '../../components/common/Button'
-import Pill from '../../components/common/Pill'
-import ImagePicker from '../../components/common/ImagePicker'
 import { useStoreApplication } from '../../hooks/store/useStoreInfo'
+import { apiErrorMessage } from '../../utils/apiError'
 import { STORE_CATEGORIES } from '../../mocks/store'
 import type { StoreCreateRequest } from '../../types/store'
 
+// owner-server StoreService 와 같은 형식
 const BUSINESS_NO = /^\d{3}-\d{2}-\d{5}$/
+const STORE_PHONE = /^\d{2,4}-\d{3,4}-\d{4}$/
 
-// OWN-12: 입점 신청 → 심사 중. 연동 시 storeApi.apply (POST /api/owner/stores)
+// OWN-12: 입점 신청 (POST /api/owner/stores). 만들어진 가게는 준비중(PREPARING)으로 시작한다.
+// 심사 단계는 백엔드에 아직 없어서, 신청하면 바로 가게 정보 화면으로 간다
 export default function StoreApplyPage() {
-  const { application, apply } = useStoreApplication()
-  if (application) return <ApplicationPending appliedAt={application.appliedAt} name={application.name} />
-  return <ApplyForm onSubmit={apply} />
+  const navigate = useNavigate()
+  const { apply } = useStoreApplication()
+  return (
+    <ApplyForm
+      onSubmit={async (req) => {
+        await apply(req)
+        navigate('/store', { replace: true })
+      }}
+    />
+  )
 }
 
-function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => void }) {
+function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => Promise<void> }) {
   const [form, setForm] = useState({ name: '', categoryId: '', phone: '', ownerName: '', businessNumber: '', minOrderAmount: '', address: '' })
-  const [image, setImage] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [serverError, setServerError] = useState<string | null>(null)
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
   const errors: Partial<Record<keyof typeof form, string>> = {}
   if (!form.name.trim()) errors.name = '가게 이름을 입력해 주세요'
-  if (!form.phone.trim()) errors.phone = '전화번호를 입력해 주세요'
+  if (!STORE_PHONE.test(form.phone.trim())) errors.phone = '031-123-4567 형식으로 입력해 주세요'
   if (!form.address.trim()) errors.address = '주소를 입력해 주세요'
   if (!BUSINESS_NO.test(form.businessNumber)) errors.businessNumber = '000-00-00000 형식으로 입력해 주세요'
   const show = (key: keyof typeof form) => (submitted ? errors[key] : undefined)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     setSubmitted(true)
     if (Object.keys(errors).length > 0) return
-    onSubmit({
-      name: form.name.trim(),
-      address: form.address.trim(),
-      phone: form.phone.trim(),
-      categoryId: form.categoryId ? Number(form.categoryId) : null,
-      businessNumber: form.businessNumber,
-    })
+    setBusy(true)
+    setServerError(null)
+    try {
+      await onSubmit({
+        name: form.name.trim(),
+        address: form.address.trim(),
+        phone: form.phone.trim(),
+        categoryId: form.categoryId ? Number(form.categoryId) : null,
+        businessNumber: form.businessNumber,
+      })
+    } catch (err) {
+      setServerError(apiErrorMessage(err, '입점 신청을 하지 못했어요. 잠시 후 다시 시도해 주세요'))
+      setBusy(false)
+    }
   }
 
   return (
@@ -84,10 +101,7 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => void }
               주소 검색
             </Button>
           </div>
-          <div className="field">
-            <span>대표 이미지</span>
-            <ImagePicker label="대표 이미지" value={image} onChange={setImage} placeholder="＋ 대표 이미지" height={96} />
-          </div>
+          <p className="muted">대표 이미지는 신청한 뒤 가게 정보 화면에서 올릴 수 있어요.</p>
         </section>
         <aside className="col w-340">
           <section className="card card-notice">
@@ -99,51 +113,12 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => void }
             </ul>
           </section>
           <div className="grow" />
-          <Button type="submit" className="btn-lg">
-            입점 신청하기
+          {serverError && <p className="error-text">{serverError}</p>}
+          <Button type="submit" className="btn-lg" disabled={busy}>
+            {busy ? '신청 중…' : '입점 신청하기'}
           </Button>
         </aside>
       </div>
     </form>
-  )
-}
-
-function ApplicationPending({ name, appliedAt }: { name: string; appliedAt: string }) {
-  const navigate = useNavigate()
-  return (
-    <div className="page center">
-      <section className="card pending-card">
-        <Pill tone="blue">심사 중</Pill>
-        <h2>입점 신청을 확인하고 있어요</h2>
-        <p className="muted center-text">
-          {name} · 신청일 {appliedAt}
-          <br />
-          결과는 문자와 이 화면으로 알려드릴게요
-        </p>
-        <ol className="timeline">
-          <li className="done">
-            <i />
-            <b>신청 완료</b>
-            <span>{appliedAt.slice(5)}</span>
-          </li>
-          <li className="now">
-            <i />
-            <b>서류 확인</b>
-            <span>진행 중</span>
-          </li>
-          <li>
-            <i />
-            <b>승인</b>
-            <span>—</span>
-          </li>
-        </ol>
-        <div className="button-row">
-          <Button variant="secondary" onClick={() => navigate('/store')}>
-            신청 내용 보기
-          </Button>
-          <Button onClick={() => navigate('/menus/new')}>메뉴 미리 등록</Button>
-        </div>
-      </section>
-    </div>
   )
 }

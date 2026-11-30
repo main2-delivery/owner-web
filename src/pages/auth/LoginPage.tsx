@@ -1,24 +1,40 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import Button from '../../components/common/Button'
-import { MOCK_STORE } from '../../mocks/orders'
+import { useAuth } from '../../hooks/auth/useAuth'
+import { apiErrorMessage } from '../../utils/apiError'
 
-// OWN-01: 로그인. 백엔드 연동 전이라 입력만 확인하고 주문판으로 이동한다
+interface LocationState {
+  from?: string // 로그인 전에 열려던 주소 (RequireAuth)
+  signedUpId?: string // 방금 가입한 아이디 (SignupPage)
+}
+
+// OWN-01: 로그인. POST /api/owner/auth/login → 토큰은 HttpOnly 쿠키로 받는다
 export default function LoginPage() {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const state = (useLocation().state ?? {}) as LocationState
+  const { status, login } = useAuth()
+  const [loginId, setLoginId] = useState(state.signedUpId ?? '')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const filled = email.trim() !== '' && password !== ''
+  if (status === 'in') return <Navigate to={state.from ?? '/orders'} replace />
 
-  const submit = (e: FormEvent) => {
+  const filled = loginId.trim() !== '' && password !== ''
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!filled) {
-      setError(true)
-      return
+    if (!filled) return setError('아이디와 비밀번호를 입력해 주세요')
+    setBusy(true)
+    try {
+      await login({ loginId: loginId.trim(), password })
+      navigate(state.from ?? '/orders', { replace: true })
+    } catch (err) {
+      setError(apiErrorMessage(err, '로그인하지 못했어요. 잠시 후 다시 시도해 주세요'))
+    } finally {
+      setBusy(false)
     }
-    navigate('/orders')
   }
 
   return (
@@ -29,16 +45,21 @@ export default function LoginPage() {
       <form className="login-card" onSubmit={submit}>
         <div className="login-logo">띱</div>
         <h1>띱 사장님</h1>
-        <p className="muted">주문 접수를 시작하려면 로그인해 주세요</p>
+        <p className="muted">
+          {state.signedUpId ? '가입했어요. 로그인해 주세요' : '주문 접수를 시작하려면 로그인해 주세요'}
+        </p>
 
         <label className="field">
-          <span>이메일</span>
+          <span>아이디</span>
           <input
             className="input"
-            type="email"
-            placeholder="example@ddip.test"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            placeholder="영문 소문자·숫자"
+            value={loginId}
+            onChange={(e) => {
+              setLoginId(e.target.value)
+              setError(null)
+            }}
           />
         </label>
         <label className="field">
@@ -46,23 +67,24 @@ export default function LoginPage() {
           <input
             className={`input ${error ? 'input-error' : ''}`}
             type="password"
+            autoComplete="current-password"
             placeholder="비밀번호를 입력하세요"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value)
-              setError(false)
+              setError(null)
             }}
           />
         </label>
-        {error && <p className="error-text">이메일 또는 비밀번호를 확인해 주세요</p>}
+        {error && <p className="error-text">{error}</p>}
 
-        <Button block type="submit" variant={filled ? 'primary' : 'secondary'}>
-          로그인
+        <Button block type="submit" variant={filled ? 'primary' : 'secondary'} disabled={busy || status === 'checking'}>
+          {busy ? '로그인 중…' : '로그인'}
         </Button>
+        <p className="muted center-text">
+          아직 계정이 없나요? <Link to="/signup">회원가입</Link>
+        </p>
       </form>
-      <p className="login-foot muted">
-        {MOCK_STORE.name} · {MOCK_STORE.address}
-      </p>
     </div>
   )
 }
