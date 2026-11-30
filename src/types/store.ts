@@ -3,6 +3,12 @@
 // 영업 상태 (DUDU-18). 고객 앱과 같은 값
 export type StoreStatus = 'OPEN' | 'PREPARING' | 'PAUSED' | 'CLOSED'
 
+// 가게 카테고리 (GET /api/owner/categories). 고객 앱 홈 카테고리와 같은 테이블(store_category)
+export interface StoreCategory {
+  categoryId: number
+  categoryName: string
+}
+
 export interface StoreDetail {
   storeId: number
   name: string

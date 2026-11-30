@@ -67,14 +67,14 @@ function StoreInfoForm({ store, save }: { store: StoreDetail; save: (next: Store
             <TextField label="가게 전화번호" value={draft.phone ?? ''} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
             <TextField label="최소 주문 금액" suffix="원" inputMode="numeric" value={draft.minOrderAmount.toLocaleString()} onChange={(e) => setDraft({ ...draft, minOrderAmount: toNumber(e.target.value) })} />
             <TextField label="배달팁" suffix="원" inputMode="numeric" value={draft.deliveryFee.toLocaleString()} onChange={(e) => setDraft({ ...draft, deliveryFee: toNumber(e.target.value) })} />
-            <TextField label="업종 카테고리" value={draft.categoryName ?? ''} disabled />
+            <TextField label="가게 카테고리" value={draft.categoryName ?? ''} disabled />
             <TextField label="포장 할인" suffix="원" inputMode="numeric" value={(draft.takeoutDiscount ?? 0).toLocaleString()} onChange={(e) => setDraft({ ...draft, takeoutDiscount: toNumber(e.target.value) })} />
             {/* 영업을 시작하려면 여는·닫는 시간이 있어야 한다 (서버 STORE_OPEN_REQUIREMENTS_NOT_MET). 요일별 영업시간은 영업시간 화면(백엔드 미구현) */}
             <TextField label="여는 시간" type="time" value={draft.openTime?.slice(0, 5) ?? ''} onChange={(e) => setDraft({ ...draft, openTime: toTime(e.target.value) })} />
             <TextField label="닫는 시간" type="time" value={draft.closeTime?.slice(0, 5) ?? ''} onChange={(e) => setDraft({ ...draft, closeTime: toTime(e.target.value) })} />
           </div>
           <TextField label="가게 주소" value={draft.address} disabled />
-          <p className="muted">가게 이름·주소·업종을 바꾸려면 고객센터로 문의해 주세요.</p>
+          <p className="muted">가게 이름·주소·카테고리를 바꾸려면 고객센터로 문의해 주세요.</p>
           <label className="field">
             <span>가게 소개</span>
             <textarea className="input textarea" rows={3} maxLength={300} value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />

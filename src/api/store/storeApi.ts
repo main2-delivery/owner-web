@@ -1,6 +1,6 @@
 import { client } from '../client'
 import type { ApiResponse } from '../../types/common'
-import type { StoreCreateRequest, StoreDetail, StoreStatus, StoreUpdateRequest } from '../../types/store'
+import type { StoreCategory, StoreCreateRequest, StoreDetail, StoreStatus, StoreUpdateRequest } from '../../types/store'
 
 // owner-server StoreController (/api/owner/stores)
 export const storeApi = {
@@ -19,4 +19,6 @@ export const storeApi = {
     client
       .patch<ApiResponse<{ storeId: number; status: StoreStatus }>>(`/owner/stores/${storeId}/status`, { status })
       .then((r) => r.data.data),
+  // 가게 카테고리 목록 (입점 신청 때 필수로 고름, 화면 순서대로)
+  getCategories: () => client.get<ApiResponse<StoreCategory[]>>('/owner/categories').then((r) => r.data.data),
 }
