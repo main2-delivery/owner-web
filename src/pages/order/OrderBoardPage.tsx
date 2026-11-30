@@ -86,6 +86,7 @@ export default function OrderBoardPage() {
           onAction={() => setIsOpen(true)}
         />
       )}
+      {!board.live && <Banner tone="warning" message="실시간 주문 연결이 끊겨 다시 연결하는 중이에요. 잠시만 기다려 주세요" />}
       {isOpen && delayed && oldest && (
         <Banner tone="warning" message={`#${oldest.displayNo} 주문이 ${oldest.elapsedMinutes}분째 접수를 기다리고 있어요`} />
       )}
