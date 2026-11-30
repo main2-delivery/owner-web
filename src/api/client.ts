@@ -1,16 +1,60 @@
-import axios from 'axios'
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import type { ApiResponse } from '../types/common'
 
 // 모든 API 호출은 이 인스턴스를 쓴다. /api 는 vite 프록시가 owner-server로 넘긴다
+// 로그인 상태는 HttpOnly 쿠키라 화면 코드는 토큰을 보지 않는다 (withCredentials: 쿠키를 같이 보냄)
 export const client = axios.create({
   baseURL: '/api',
   timeout: 10_000,
+  withCredentials: true,
 })
 
-// 로그인 기능 전까지 백엔드의 테스트 헤더로 사용자를 지정한다 (.env.local)
-client.interceptors.request.use((config) => {
-  const userId = import.meta.env.VITE_TEST_USER_ID
-  const role = import.meta.env.VITE_TEST_ROLE
-  if (userId) config.headers.set('X-Test-User-Id', userId)
-  if (role) config.headers.set('X-Test-Role', role)
-  return config
-})
+// 로그인이 풀렸을 때 할 일 (useAuth 가 등록: 로그인 화면으로 보냄)
+let onUnauthorized: () => void = () => {}
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler
+}
+
+// 동시에 여러 요청이 만료돼도 재발급은 한 번만 하도록 진행 중인 재발급을 같이 기다린다
+let refreshing: Promise<void> | null = null
+function refreshOnce() {
+  if (!refreshing) {
+    refreshing = client
+      .post('/owner/auth/refresh')
+      .then(() => undefined)
+      .finally(() => {
+        refreshing = null
+      })
+  }
+  return refreshing
+}
+
+type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean }
+
+// 401 처리
+// - AUTH_TOKEN_EXPIRED(액세스 30분 만료): 재발급 후 원래 요청을 한 번 더 보낸다
+// - 그 밖의 401(재발급 실패·잘못된 토큰·로그인 안 함): 로그인 화면으로
+client.interceptors.response.use(
+  (res) => res,
+  async (error: AxiosError<ApiResponse<unknown>>) => {
+    const config = error.config as RetryConfig | undefined
+    const status = error.response?.status
+    const code = error.response?.data?.error?.code
+    const isAuthCall = config?.url?.startsWith('/owner/auth/') ?? false
+
+    if (status !== 401 || !config || isAuthCall) return Promise.reject(error)
+
+    if (code === 'AUTH_TOKEN_EXPIRED' && !config._retried) {
+      config._retried = true
+      try {
+        await refreshOnce()
+        return client(config)
+      } catch {
+        onUnauthorized()
+        return Promise.reject(error)
+      }
+    }
+    onUnauthorized()
+    return Promise.reject(error)
+  },
+)
