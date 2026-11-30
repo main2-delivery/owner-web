@@ -4,13 +4,12 @@ import type { OrderStatus } from '../../types/common'
 import { ORDER_TABS, type OrderTab } from '../../constants/order'
 import { MOCK_ORDERS } from '../../mocks/orders'
 import { orderApi, type OwnerOrderResponse } from '../../api/order/orderApi'
+import { subscribeOrders } from '../../api/order/orderStream'
 import { useCurrentStore } from '../store/useCurrentStore'
 import { toOrder } from '../../utils/orderMapper'
 import { nowHHmm, toYmd } from '../../utils/format'
 
-// 새 주문은 SSE 로 받아야 하지만 브라우저 EventSource 는 테스트 헤더를 못 보내서,
-// 쿠키 인증(DUDU-32) 전까지는 진행 중 주문을 몇 초마다 다시 불러온다
-const POLL_MS = 5_000
+// 새 주문·상태 변경은 SSE(api/order/orderStream)로 서버가 밀어 준다 (쿠키 로그인 이후 5초 폴링에서 전환)
 const ACTIVE: OrderStatus[] = ['PENDING', 'ACCEPTED', 'COOKING', 'COOKED']
 const isActive = (o: Order) => ACTIVE.includes(o.status)
 
@@ -36,6 +35,8 @@ export function useOrderBoard() {
   const [orders, setOrders] = useState<Order[]>([])
   const [tab, setTab] = useState<OrderTab>('NEW')
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  // 실시간(SSE) 연결 상태. 끊기면 화면에 "다시 연결하는 중" 띠를 보여 준다 (처음엔 연결 중으로 본다)
+  const [live, setLive] = useState(true)
   const ordersRef = useRef<Order[]>([])
   useEffect(() => {
     ordersRef.current = orders
@@ -61,20 +62,49 @@ export function useOrderBoard() {
       return
     }
     let stopped = false
-    void Promise.all([orderApi.getActive(store.storeId), loadTodayClosed(store.storeId)])
-      .then(([active, closed]) => {
+    // 오늘 거절·취소 주문(거절 탭)은 처음에 한 번만. 진행 중 주문은 SSE 연결 직후 active-orders 로 온다
+    void loadTodayClosed(store.storeId)
+      .then((closed) => {
         if (stopped) return
-        const list = [...active, ...closed].map(mapOrder)
-        setOrders(list)
-        setSelectedId(list[0]?.id ?? null)
+        const list = closed.map(mapOrder)
+        setOrders((prev) => [...prev.filter((o) => !list.some((c) => c.id === o.id)), ...list])
       })
       .catch(() => {})
-    const timer = setInterval(() => void refresh().catch(() => {}), POLL_MS)
+
+    // 한 주문을 목록에 넣거나 최신 값으로 바꾼다
+    const upsert = (order: Order) =>
+      setOrders((prev) => (prev.some((o) => o.id === order.id) ? prev.map((o) => (o.id === order.id ? order : o)) : [...prev, order]))
+
+    const unsubscribe = subscribeOrders(store.storeId, {
+      // 연결·재연결 직후: 진행 중 주문을 서버 목록으로 통째로 맞춘다 (거절·취소 주문은 그대로 둠)
+      onActiveOrders: (active) => {
+        const list = active.map(mapOrder)
+        const ids = new Set(list.map((o) => o.id))
+        setOrders((prev) => [...list, ...prev.filter((o) => !isActive(o) && !ids.has(o.id))])
+        setSelectedId((cur) => cur ?? list[0]?.id ?? null)
+      },
+      onNewOrder: (order) => upsert(mapOrder(order)),
+      // 상태만 오므로, 접수 시각·사유 등을 맞추려고 주문 상세를 한 번 다시 읽는다
+      onOrderStatus: (event) => {
+        if (event.cookingMinutes != null) cookMinutesById.set(event.orderId, event.cookingMinutes)
+        void orderApi
+          .getDetail(event.orderId)
+          .then((detail) => upsert(mapOrder(detail)))
+          .catch(() => {})
+      },
+      onConnectionChange: setLive,
+    })
+    // 폴링이 없어졌으니 신규 주문의 "N분 대기"는 화면에서 1분마다 올린다 (서버 호출 없음)
+    const ticker = setInterval(
+      () => setOrders((prev) => prev.map((o) => (o.status === 'PENDING' ? { ...o, elapsedMinutes: o.elapsedMinutes + 1 } : o))),
+      60_000,
+    )
     return () => {
       stopped = true
-      clearInterval(timer)
+      unsubscribe()
+      clearInterval(ticker)
     }
-  }, [source, store.storeId, refresh])
+  }, [source, store.storeId])
 
   const counts = useMemo(
     () =>
@@ -128,6 +158,7 @@ export function useOrderBoard() {
 
   return {
     source,
+    live: source !== 'api' || live,
     orders,
     tab,
     setTab,
