@@ -8,6 +8,7 @@ import { StoreOpenContext } from '../../hooks/store/useStoreOpen'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 import { storeApi } from '../../api/store/storeApi'
 import { apiErrorMessage } from '../../utils/apiError'
+import { logout } from '../../hooks/auth/useAuth'
 
 // 로그인 후 모든 화면의 틀: 상단 바 + 내비 바 + 화면 내용
 // 영업중/준비중은 가게의 실제 영업 상태(OPEN·PREPARING)를 쓰고, 바꾸면 owner-server 에 저장한다 (DUDU-18)
@@ -39,7 +40,7 @@ export default function OwnerLayout() {
         <div className="app-main">
           <Outlet />
         </div>
-        {showLogout && <LogoutModal onCancel={() => setShowLogout(false)} onConfirm={() => navigate('/login')} />}
+        {showLogout && <LogoutModal onCancel={() => setShowLogout(false)} onConfirm={() => void logout().finally(() => navigate('/login', { replace: true }))} />}
         {toast && <Toast message={toast} onClose={closeToast} />}
       </div>
     </StoreOpenContext>

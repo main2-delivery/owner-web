@@ -13,7 +13,7 @@ interface CurrentStore {
 }
 
 // 모든 화면이 같이 보는 "지금 관리 중인 가게".
-// X-Test-User-Id 점주의 가게 중 VITE_TEST_STORE_ID 가게(없으면 첫 가게)를 불러온다
+// 로그인한 점주의 가게 중 VITE_TEST_STORE_ID 가게(없으면 첫 가게)를 불러온다
 const current = createMockStore<CurrentStore>({ source: 'loading', store: MOCK_STORE_DETAIL })
 let started = false
 
@@ -27,6 +27,12 @@ async function load() {
   } catch {
     current.set({ source: 'mock', store: MOCK_STORE_DETAIL })
   }
+}
+
+// 로그아웃·다른 계정 로그인 때 이전 점주의 가게를 지우고, 다음 화면에서 다시 불러오게 한다
+export function resetCurrentStore() {
+  started = false
+  current.set({ source: 'loading', store: MOCK_STORE_DETAIL })
 }
 
 export function useCurrentStore() {
