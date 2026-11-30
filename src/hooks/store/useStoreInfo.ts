@@ -1,7 +1,8 @@
+import axios from 'axios'
 import { createMockStore, useMockStore } from '../../utils/mockStore'
 import { storeApi } from '../../api/store/storeApi'
 import { MOCK_BUSINESS_HOURS, MOCK_HOLIDAYS } from '../../mocks/store'
-import { useCurrentStore } from './useCurrentStore'
+import { resetCurrentStore, useCurrentStore } from './useCurrentStore'
 import type { BusinessHour, Holiday, StoreCreateRequest, StoreDetail } from '../../types/store'
 
 // 가게 정보·입점 신청은 owner-server(storeApi)와 연동한다. 영업시간·휴무일은 아직 목업
@@ -47,13 +48,19 @@ export function useBusinessHours() {
 }
 
 export function useStoreApplication() {
-  const { source } = useCurrentStore()
   return {
     application: useMockStore(application),
-    // 입점 신청 (POST /owner/stores, DUDU-17). 신청 API 에 없는 최소 주문 금액·대표 이미지는 만든 뒤 가게 수정으로 저장한다
+    // 입점 신청 (POST /owner/stores, DUDU-17). 서버는 신청 즉시 가게를 만든다(관리자 승인 단계 전이라 바로 승인으로 취급)
+    // 가게가 아직 없는 새 점주도 반드시 서버로 보낸다. 서버에 아예 연결되지 않을 때만 화면 안에서 신청 완료로 보여 준다
+    // 신청 API 에 없는 최소 주문 금액·대표 이미지는 만든 뒤 가게 수정으로 저장한다
     apply: async (req: StoreCreateRequest, extra: { minOrderAmount: number | null; logoUrl: string | null }) => {
-      if (source === 'api') {
-        const { storeId } = await storeApi.apply(req)
+      let storeId: number | null = null
+      try {
+        storeId = (await storeApi.apply(req)).storeId
+      } catch (e) {
+        if (!axios.isAxiosError(e) || e.response) throw e // 서버가 거절한 것은 화면에 그 문구를 보여 준다
+      }
+      if (storeId != null) {
         const logoUrl = extra.logoUrl?.startsWith('blob:') ? null : extra.logoUrl
         if (extra.minOrderAmount != null || logoUrl) {
           const created = await storeApi.getStore(storeId)
@@ -67,6 +74,8 @@ export function useStoreApplication() {
             logoUrl: logoUrl ?? created.logoUrl,
           })
         }
+        // 다음 화면부터 방금 만든 가게를 다시 불러온다 (가게가 없던 새 점주는 목업에서 실제 가게로 바뀜)
+        resetCurrentStore()
       }
       const now = new Date()
       const pad = (n: number) => String(n).padStart(2, '0')
