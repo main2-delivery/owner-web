@@ -52,8 +52,8 @@ export function useStoreApplication() {
     application: useMockStore(application),
     // 입점 신청 (POST /owner/stores, DUDU-17). 서버는 신청 즉시 가게를 만든다(관리자 승인 단계 전이라 바로 승인으로 취급)
     // 가게가 아직 없는 새 점주도 반드시 서버로 보낸다. 서버에 아예 연결되지 않을 때만 화면 안에서 신청 완료로 보여 준다
-    // 신청 API 에 없는 최소 주문 금액·대표 이미지는 만든 뒤 가게 수정으로 저장한다
-    apply: async (req: StoreCreateRequest, extra: { minOrderAmount: number | null; logoUrl: string | null }) => {
+    // 최소 주문 금액·배달팁은 신청 한 번에 저장된다. 대표 이미지만 가게 ID가 있어야 해서 만든 뒤 가게 수정으로 저장한다
+    apply: async (req: StoreCreateRequest, extra: { logoUrl: string | null }) => {
       let storeId: number | null = null
       try {
         storeId = (await storeApi.apply(req)).storeId
@@ -62,13 +62,13 @@ export function useStoreApplication() {
       }
       if (storeId != null) {
         const logoUrl = extra.logoUrl?.startsWith('blob:') ? null : extra.logoUrl
-        if (extra.minOrderAmount != null || logoUrl) {
+        if (logoUrl) {
           const created = await storeApi.getStore(storeId)
           await storeApi.updateStore(storeId, {
             phone: created.phone ?? req.phone,
             openTime: created.openTime,
             closeTime: created.closeTime,
-            minOrderAmount: extra.minOrderAmount ?? created.minOrderAmount,
+            minOrderAmount: created.minOrderAmount,
             deliveryFee: created.deliveryFee,
             deliveryRadiusM: created.deliveryRadiusM,
             logoUrl: logoUrl ?? created.logoUrl,
