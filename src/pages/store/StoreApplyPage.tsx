@@ -6,42 +6,67 @@ import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import ImagePicker from '../../components/common/ImagePicker'
 import { useStoreApplication } from '../../hooks/store/useStoreInfo'
-import { STORE_CATEGORIES } from '../../mocks/store'
+import { useStoreCategories } from '../../hooks/store/useStoreCategories'
+import { useAuth } from '../../hooks/auth/useAuth'
+import { apiErrorMessage } from '../../utils/apiError'
 import type { StoreCreateRequest } from '../../types/store'
 
 const BUSINESS_NO = /^\d{3}-\d{2}-\d{5}$/
 
-// OWN-12: 입점 신청 → 심사 중. 연동 시 storeApi.apply (POST /api/owner/stores)
+type ApplyExtra = { minOrderAmount: number | null; logoUrl: string | null }
+
+// OWN-12: 입점 신청 → 입점 완료(지금은 자동 승인). storeApi.apply (POST /api/owner/stores, DUDU-17)
 export default function StoreApplyPage() {
   const { application, apply } = useStoreApplication()
   if (application) return <ApplicationPending appliedAt={application.appliedAt} name={application.name} />
   return <ApplyForm onSubmit={apply} />
 }
 
-function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => void }) {
-  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', ownerName: '', businessNumber: '', minOrderAmount: '', address: '' })
+function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: ApplyExtra) => Promise<void> }) {
+  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', businessNumber: '', minOrderAmount: '', address: '' })
   const [image, setImage] = useState<string | null>(null)
   const [submitted, setSubmitted] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [serverError, setServerError] = useState<string | null>(null)
+  // 가게 카테고리는 서버 목록에서 필수로 고른다 (고객 앱 홈 카테고리·가게 목록 거르기와 같은 값)
+  const { categories, loading: categoriesLoading } = useStoreCategories()
+  const noCategories = !categoriesLoading && categories.length === 0
+  // 대표자명은 회원가입 때 받은 점주 이름을 쓴다 (입점 신청 API 에는 칸이 없어 보내지 않음)
+  const { owner } = useAuth()
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
   const errors: Partial<Record<keyof typeof form, string>> = {}
   if (!form.name.trim()) errors.name = '가게 이름을 입력해 주세요'
+  if (!form.categoryId) errors.categoryId = '가게 카테고리를 선택해 주세요'
   if (!form.phone.trim()) errors.phone = '전화번호를 입력해 주세요'
   if (!form.address.trim()) errors.address = '주소를 입력해 주세요'
   if (!BUSINESS_NO.test(form.businessNumber)) errors.businessNumber = '000-00-00000 형식으로 입력해 주세요'
+  if (form.minOrderAmount && !/^\d+$/.test(form.minOrderAmount)) errors.minOrderAmount = '숫자만 입력해 주세요'
   const show = (key: keyof typeof form) => (submitted ? errors[key] : undefined)
 
-  const submit = (e: FormEvent) => {
+  // 주소는 서버가 위경도로 바꾸고(카카오), 못 찾으면 그 문구를 그대로 보여 준다
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     setSubmitted(true)
     if (Object.keys(errors).length > 0) return
-    onSubmit({
-      name: form.name.trim(),
-      address: form.address.trim(),
-      phone: form.phone.trim(),
-      categoryId: form.categoryId ? Number(form.categoryId) : null,
-      businessNumber: form.businessNumber,
-    })
+    setSending(true)
+    setServerError(null)
+    try {
+      await onSubmit(
+        {
+          name: form.name.trim(),
+          address: form.address.trim(),
+          phone: form.phone.trim(),
+          categoryId: Number(form.categoryId),
+          businessNumber: form.businessNumber,
+        },
+        { minOrderAmount: form.minOrderAmount ? Number(form.minOrderAmount) : null, logoUrl: image },
+      )
+    } catch (err) {
+      setServerError(apiErrorMessage(err, '입점 신청을 보내지 못했어요. 잠시 후 다시 시도해 주세요'))
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -63,20 +88,26 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => void }
           <div className="form-grid cols-3">
             <TextField label="가게 이름" value={form.name} onChange={set('name')} placeholder="한끼분식" error={show('name')} />
             <label className="field">
-              <span>업종 카테고리</span>
-              <select className="input" value={form.categoryId} onChange={set('categoryId')}>
-                <option value="">선택해 주세요</option>
-                {STORE_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+              <span>가게 카테고리</span>
+              <select
+                className={`input ${show('categoryId') ? 'input-error' : ''}`}
+                value={form.categoryId}
+                onChange={set('categoryId')}
+                disabled={categoriesLoading || noCategories}
+              >
+                <option value="">{categoriesLoading ? '불러오는 중이에요' : noCategories ? '등록된 카테고리가 없어요' : '선택해 주세요'}</option>
+                {categories.map((c) => (
+                  <option key={c.categoryId} value={c.categoryId}>
+                    {c.categoryName}
                   </option>
                 ))}
               </select>
+              {show('categoryId') && <span className="field-error">{show('categoryId')}</span>}
             </label>
             <TextField label="가게 전화번호" value={form.phone} onChange={set('phone')} placeholder="031-000-0000" error={show('phone')} />
-            <TextField label="대표자명" value={form.ownerName} onChange={set('ownerName')} placeholder="김사장" />
+            <TextField label="대표자명" value={owner?.name ?? ''} disabled placeholder="회원가입 때 입력한 이름" />
             <TextField label="사업자등록번호" value={form.businessNumber} onChange={set('businessNumber')} placeholder="000-00-00000" error={show('businessNumber')} />
-            <TextField label="최소 주문 금액" value={form.minOrderAmount} onChange={set('minOrderAmount')} inputMode="numeric" placeholder="12000" suffix="원" />
+            <TextField label="최소 주문 금액" value={form.minOrderAmount} onChange={set('minOrderAmount')} inputMode="numeric" placeholder="12000" suffix="원" error={show('minOrderAmount')} />
           </div>
           <div className="address-row">
             <TextField className="grow" label="가게 주소" value={form.address} onChange={set('address')} placeholder="도로명 주소" error={show('address')} />
@@ -99,8 +130,10 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => void }
             </ul>
           </section>
           <div className="grow" />
-          <Button type="submit" className="btn-lg">
-            입점 신청하기
+          {noCategories && <p className="field-error">가게 카테고리가 아직 등록되지 않아 입점 신청을 할 수 없어요. 관리자에게 문의해 주세요</p>}
+          {serverError && <p className="field-error">{serverError}</p>}
+          <Button type="submit" className="btn-lg" disabled={sending || noCategories}>
+            {sending ? '보내는 중이에요…' : '입점 신청하기'}
           </Button>
         </aside>
       </div>
@@ -108,17 +141,19 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest) => void }
   )
 }
 
+// 신청 결과. 관리자 승인 단계가 생기기 전까지는 신청하면 바로 승인된 것으로 보여 준다 (서버도 신청 즉시 가게를 만든다)
+// 가게는 준비중(PREPARING)으로 시작하니, 영업시간을 넣고 영업중으로 바꾸면 고객이 주문할 수 있다
 function ApplicationPending({ name, appliedAt }: { name: string; appliedAt: string }) {
   const navigate = useNavigate()
   return (
     <div className="page center">
       <section className="card pending-card">
-        <Pill tone="blue">심사 중</Pill>
-        <h2>입점 신청을 확인하고 있어요</h2>
+        <Pill tone="green">입점 완료</Pill>
+        <h2>가게가 등록됐어요</h2>
         <p className="muted center-text">
           {name} · 신청일 {appliedAt}
           <br />
-          결과는 문자와 이 화면으로 알려드릴게요
+          지금은 준비중이에요. 메뉴를 등록하고 영업을 시작해 주세요
         </p>
         <ol className="timeline">
           <li className="done">
@@ -126,22 +161,22 @@ function ApplicationPending({ name, appliedAt }: { name: string; appliedAt: stri
             <b>신청 완료</b>
             <span>{appliedAt.slice(5)}</span>
           </li>
-          <li className="now">
+          <li className="done">
             <i />
             <b>서류 확인</b>
-            <span>진행 중</span>
+            <span>자동 확인</span>
           </li>
-          <li>
+          <li className="done">
             <i />
             <b>승인</b>
-            <span>—</span>
+            <span>{appliedAt.slice(5)}</span>
           </li>
         </ol>
         <div className="button-row">
           <Button variant="secondary" onClick={() => navigate('/store')}>
-            신청 내용 보기
+            가게 정보 보기
           </Button>
-          <Button onClick={() => navigate('/menus/new')}>메뉴 미리 등록</Button>
+          <Button onClick={() => navigate('/menus/new')}>메뉴 등록하기</Button>
         </div>
       </section>
     </div>

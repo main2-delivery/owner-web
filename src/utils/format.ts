@@ -5,6 +5,17 @@ export const nowHHmm = () => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+// Date → "2026-11-29" (브라우저 시간대 기준, 서버 날짜 파라미터용)
+export const toYmd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+// "2026-11-29" → "11월 29일(일)"
+export const formatKoreanDate = (ymd: string) => {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const day = '일월화수목금토'[new Date(y, m - 1, d).getDay()]
+  return `${m}월 ${d}일(${day})`
+}
+
 // 1.8 → "1.8kg", 120 → "120장"
 export const formatQty = (value: number, unit: string) =>
   `${Number.isInteger(value) ? value : value.toFixed(value < 1 ? 2 : 1).replace(/0$/, '')}${unit}`

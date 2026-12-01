@@ -8,12 +8,12 @@ function rowNote(order: Order) {
     case 'PENDING':
       return `${order.elapsedMinutes}분`
     case 'ACCEPTED':
-      return `예상 ${order.cookMinutes}분`
     case 'COOKING':
-      return `${order.cookMinutes}분 남음`
+      return order.cookMinutes != null ? `예상 ${order.cookMinutes}분` : `접수 ${order.history.acceptedAt ?? ''}`
     case 'COOKED':
       return '픽업 대기'
     case 'REJECTED':
+    case 'CANCELED':
       return order.rejectReason ?? ''
     default:
       return order.history.pickedUpAt ?? ''

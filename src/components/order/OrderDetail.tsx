@@ -29,9 +29,16 @@ export default function OrderDetail({ order, recommendation }: Props) {
         <StatusChip status={order.status} />
       </header>
 
-      {order.status === 'COOKING' && <div className="cook-timer">남은 조리 시간 {order.cookMinutes}:00</div>}
+      {(order.status === 'ACCEPTED' || order.status === 'COOKING') && order.cookMinutes != null && (
+        <div className="cook-timer">예상 조리 시간 {order.cookMinutes}분</div>
+      )}
       {order.status === 'COOKED' && (
-        <div className="notice notice-strong">배달 로봇이 오면 음식을 건네고 픽업 완료를 눌러주세요</div>
+        <div className="notice notice-strong">조리가 끝났어요. 배달 로봇이 오면 음식을 건네주세요</div>
+      )}
+      {(order.status === 'REJECTED' || order.status === 'CANCELED') && order.rejectReason && (
+        <div className="notice">
+          {order.status === 'REJECTED' ? '거절 사유' : '취소 사유'}: {order.rejectReason}
+        </div>
       )}
 
       {(order.storeRequest || order.deliveryRequest) && (

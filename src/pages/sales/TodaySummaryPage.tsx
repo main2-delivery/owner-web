@@ -1,23 +1,61 @@
 import PageHeader from '../../components/common/PageHeader'
 import SegmentTabs from '../../components/common/SegmentTabs'
-import { MOCK_TODAY_SUMMARY as S } from '../../mocks/sales'
-import { formatWon } from '../../utils/format'
+import { useTodaySummary } from '../../hooks/sales/useTodaySummary'
+import { formatKoreanDate, formatWon } from '../../utils/format'
 import { SALES_TABS } from '../../constants/sales'
+import type { TodaySummary } from '../../types/sales'
 
-// OWN-19: 오늘 요약 (DUDU-31). 연동 시 1분마다 다시 불러온다
+const TARGET_COOK_MINUTES = 20
+const OPEN_HOURS = { from: 10, to: 21 } // 그래프 기본 범위. 이 밖에 주문이 있으면 범위를 넓힌다
+
+// 주문이 있는 시간만 오는 값을 그래프 칸(시 단위)으로 채운다
+function hourlyBars(hourly: TodaySummary['hourly']) {
+  const counts = new Map(hourly.map((h) => [h.hour, h.count]))
+  const from = Math.min(OPEN_HOURS.from, ...hourly.map((h) => h.hour))
+  const to = Math.max(OPEN_HOURS.to, ...hourly.map((h) => h.hour))
+  return Array.from({ length: to - from + 1 }, (_, i) => ({ hour: from + i, count: counts.get(from + i) ?? 0 }))
+}
+
+// OWN-19: 오늘 요약 (DUDU-31). owner-server 오늘 요약 API, 1분마다 새로고침
 export default function TodaySummaryPage() {
+  const { summary: S, error } = useTodaySummary()
+
+  if (!S) {
+    return (
+      <div className="page">
+        <PageHeader title="오늘 요약" description={error ? '요약을 불러오지 못했어요' : '불러오는 중이에요'}>
+          <SegmentTabs items={SALES_TABS} />
+        </PageHeader>
+      </div>
+    )
+  }
+
   const nowHour = new Date().getHours()
-  const peak = Math.max(...S.hourly.map((h) => h.count))
+  const bars = hourlyBars(S.hourly)
+  const peak = Math.max(1, ...bars.map((h) => h.count))
+  const salesDiff = S.salesAmount - S.yesterdaySalesAmount
+  const canceled = S.rejectedCount + S.canceledCount
   return (
     <div className="page">
-      <PageHeader title="오늘 요약" description={`${S.date} 기준`}>
+      <PageHeader title="오늘 요약" description={`${formatKoreanDate(S.date)} 기준 · 매출은 접수한 주문 기준`}>
         <SegmentTabs items={SALES_TABS} />
       </PageHeader>
+      {error && <p className="muted">최신 요약을 불러오지 못해 마지막 값을 보여 주고 있어요</p>}
       <div className="kpis">
-        <Kpi label="오늘 매출" value={formatWon(S.salesAmount)} note={`어제보다 ${S.salesDiff >= 0 ? '+' : ''}${formatWon(S.salesDiff)}`} tone={S.salesDiff >= 0 ? 'good' : 'bad'} />
-        <Kpi label="주문 수" value={`${S.orderCount}건`} note={`어제 같은 시각 ${S.orderCountYesterday}건`} />
-        <Kpi label="평균 조리 시간" value={`${S.avgCookMinutes}분`} note={`목표 ${S.targetCookMinutes}분 이내`} tone={S.avgCookMinutes <= S.targetCookMinutes ? 'good' : 'bad'} />
-        <Kpi label="거절·취소" value={`${S.rejectedCount}건`} note={S.rejectedNote} tone={S.rejectedCount > 0 ? 'bad' : undefined} />
+        <Kpi label="오늘 매출" value={formatWon(S.salesAmount)} note={`어제 같은 시각보다 ${salesDiff >= 0 ? '+' : ''}${formatWon(salesDiff)}`} tone={salesDiff >= 0 ? 'good' : 'bad'} />
+        <Kpi label="주문 수" value={`${S.orderCount}건`} note={`어제 같은 시각 ${S.yesterdayOrderCount}건`} />
+        <Kpi
+          label="평균 조리 시간"
+          value={S.avgCookMinutes == null ? '-' : `${S.avgCookMinutes}분`}
+          note={S.avgCookMinutes == null ? '아직 조리 완료한 주문이 없어요' : `목표 ${TARGET_COOK_MINUTES}분 이내`}
+          tone={S.avgCookMinutes == null ? undefined : S.avgCookMinutes <= TARGET_COOK_MINUTES ? 'good' : 'bad'}
+        />
+        <Kpi
+          label="거절·취소"
+          value={`${canceled}건`}
+          note={`점주 거절 ${S.rejectedCount} · 고객 취소 ${S.canceledCount}`}
+          tone={canceled > 0 ? 'bad' : undefined}
+        />
       </div>
       <div className="row grow-y">
         <section className="card grow">
@@ -26,7 +64,7 @@ export default function TodaySummaryPage() {
             <span className="muted">건</span>
           </div>
           <div className="bar-chart" role="img" aria-label="시간대별 주문 수">
-            {S.hourly.map((h) => (
+            {bars.map((h) => (
               <div key={h.hour} className={`bar-col${h.count === peak ? ' peak' : ''}${h.hour > nowHour ? ' future' : ''}`}>
                 {h.count > 0 && <span className="bar-value">{h.count}</span>}
                 <span className="bar" style={{ height: `${(h.count / peak) * 100}%` }} />
@@ -37,6 +75,7 @@ export default function TodaySummaryPage() {
         </section>
         <section className="card w-360">
           <h3>오늘 인기 메뉴</h3>
+          {S.popularMenus.length === 0 && <p className="muted">아직 접수한 주문이 없어요</p>}
           <ol className="rank-list">
             {S.popularMenus.map((m, i) => (
               <li key={m.name}>

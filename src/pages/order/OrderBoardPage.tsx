@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import Banner from '../../components/layout/Banner'
 import StatusTabs from '../../components/order/StatusTabs'
 import OrderList from '../../components/order/OrderList'
@@ -9,18 +9,11 @@ import RejectReasonModal from '../../components/order/RejectReasonModal'
 import Toast from '../../components/common/Toast'
 import { useOrderBoard } from '../../hooks/order/useOrderBoard'
 import { useStoreOpen } from '../../hooks/store/useStoreOpen'
-import {
-  ACCEPT_DELAY_MINUTES,
-  AUTO_CANCEL_MINUTES,
-  AUTO_CANCEL_REASON,
-  BUSY_PENDING_COUNT,
-  ORDERS_PER_MINUTE_LIMIT,
-} from '../../constants/order'
+import { ACCEPT_DELAY_MINUTES, BUSY_PENDING_COUNT, ORDERS_PER_MINUTE_LIMIT } from '../../constants/order'
 import { recommendCookMinutes } from '../../utils/cookTime'
+import { apiErrorMessage } from '../../utils/apiError'
 
-const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`
-
-// OWN-02 ~ OWN-11, OWN-24: 주문판 한 화면에서 접수 → 조리 → 픽업까지 처리한다
+// OWN-02 ~ OWN-11, OWN-24: 주문판 한 화면에서 접수 → 조리 완료까지 처리한다 (DUDU-34·51)
 // 상단 바·내비 바·로그아웃은 OwnerLayout 이 그린다
 export default function OrderBoardPage() {
   const board = useOrderBoard()
@@ -28,47 +21,60 @@ export default function OrderBoardPage() {
   const { isOpen, setIsOpen } = useStoreOpen()
 
   const [popupHidden, setPopupHidden] = useState(false)
+  // 나중에 보기를 눌러도, 그 뒤에 새 주문이 들어오면 팝업을 다시 띄운다
+  const latestPendingId = Math.max(0, ...board.pendingOrders.map((o) => o.id))
+  const [seenPendingId, setSeenPendingId] = useState(latestPendingId)
+  if (latestPendingId > seenPendingId) {
+    setSeenPendingId(latestPendingId)
+    setPopupHidden(false)
+  }
   const [rejectTargetId, setRejectTargetId] = useState<number | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const closeToast = useCallback(() => setToast(null), [])
 
-  // 화면을 연 뒤 지난 초. 목업 주문의 경과 시간에 더해 자동 취소 카운트다운에 쓴다
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => setTick((t) => t + 1), 1000)
-    return () => clearInterval(timer)
-  }, [])
-
-  // 가장 오래 기다린 신규 주문 (자동 취소 대상)
+  // 가장 오래 기다린 신규 주문. 접수 대기가 길어지면 띠 배너로 알린다 (자동 취소는 서버 기능이 생기면 붙인다, DUDU-67)
   const oldest = board.pendingOrders.reduce<(typeof board.pendingOrders)[number] | null>(
     (a, o) => (a == null || o.elapsedMinutes > a.elapsedMinutes ? o : a),
     null,
   )
-  const waitedSec = oldest ? oldest.elapsedMinutes * 60 + tick : 0
-  const delayed = oldest != null && waitedSec >= ACCEPT_DELAY_MINUTES * 60
-  const remainSec = Math.max(0, AUTO_CANCEL_MINUTES * 60 - waitedSec)
-
-  // 접수 대기 시간을 넘기면 자동 취소·환불 (DUDU-67). 연동 후에는 서버가 처리하고 화면은 결과만 받는다
-  useEffect(() => {
-    if (!oldest || remainSec > 0) return
-    actions.reject(oldest.id, AUTO_CANCEL_REASON)
-    setToast(`#${oldest.displayNo} 주문이 자동 취소되고 고객에게 환불됐어요`)
-  }, [oldest, remainSec, actions])
+  const delayed = oldest != null && oldest.elapsedMinutes >= ACCEPT_DELAY_MINUTES
 
   const queued = board.orders.filter((o) => o.status === 'ACCEPTED' || o.status === 'COOKING').length
   const recommendation = selectedOrder?.status === 'PENDING' ? recommendCookMinutes(selectedOrder, queued) : null
 
-  const accept = (id: number, minutes: number) => {
-    actions.accept(id, minutes)
-    board.follow(id, 'ACCEPTED')
-    setToast(`주문을 접수했어요 · 예상 ${minutes}분`)
+  // 서버 처리 중에는 버튼을 막고, 실패하면 서버 에러 문구(예: 이미 취소된 주문)를 띄운다
+  const run = async (task: () => Promise<void>, done: string) => {
+    setBusy(true)
+    try {
+      await task()
+      setToast(done)
+    } catch (e) {
+      setToast(apiErrorMessage(e, '처리하지 못했어요. 잠시 후 다시 시도해 주세요'))
+    } finally {
+      setBusy(false)
+    }
   }
+
+  const accept = (id: number, minutes: number) =>
+    run(async () => {
+      await actions.accept(id, minutes)
+      board.follow(id, 'COOKING')
+    }, `주문을 접수했어요 · 예상 ${minutes}분`)
   const reject = (reason: string) => {
     if (rejectTargetId == null) return
-    actions.reject(rejectTargetId, reason)
+    const id = rejectTargetId
     setRejectTargetId(null)
-    setToast('주문을 거절했어요')
+    void run(async () => {
+      await actions.reject(id, reason)
+      board.follow(id, 'REJECTED')
+    }, '주문을 거절했어요')
   }
+  const finishCooking = (id: number) =>
+    run(async () => {
+      await actions.finishCooking(id)
+      board.follow(id, 'COOKED')
+    }, '조리 완료! 고객에게 알렸어요')
 
   return (
     <div className="board">
@@ -80,12 +86,9 @@ export default function OrderBoardPage() {
           onAction={() => setIsOpen(true)}
         />
       )}
+      {!board.live && <Banner tone="warning" message="실시간 주문 연결이 끊겨 다시 연결하는 중이에요. 잠시만 기다려 주세요" />}
       {isOpen && delayed && oldest && (
-        <Banner
-          tone="warning"
-          message={`#${oldest.displayNo} 접수 대기 ${Math.floor(waitedSec / 60)}분째예요 · ${Math.ceil(remainSec / 60)}분 안에 접수하지 않으면 자동 취소되고 고객에게 환불돼요`}
-          trailing={<span className="countdown">{mmss(remainSec)} 남음</span>}
-        />
+        <Banner tone="warning" message={`#${oldest.displayNo} 주문이 ${oldest.elapsedMinutes}분째 접수를 기다리고 있어요`} />
       )}
 
       <div className="board-body">
@@ -107,17 +110,10 @@ export default function OrderBoardPage() {
           <OrderActions
             order={selectedOrder}
             recommendedMinutes={recommendation?.minutes}
-            onAccept={(m) => selectedOrder && accept(selectedOrder.id, m)}
+            busy={busy}
+            onAccept={(m) => selectedOrder && void accept(selectedOrder.id, m)}
             onReject={() => selectedOrder && setRejectTargetId(selectedOrder.id)}
-            onStartCooking={() => selectedOrder && (actions.startCooking(selectedOrder.id), board.follow(selectedOrder.id, 'COOKING'))}
-            onAddTime={() => selectedOrder && actions.addCookTime(selectedOrder.id, 5)}
-            onFinishCooking={() => selectedOrder && (actions.finishCooking(selectedOrder.id), board.follow(selectedOrder.id, 'COOKED'))}
-            onPickUp={() => {
-              if (!selectedOrder) return
-              actions.pickUp(selectedOrder.id)
-              board.follow(selectedOrder.id, 'DONE')
-              setToast('픽업 완료! 배달이 시작됐어요')
-            }}
+            onFinishCooking={() => selectedOrder && void finishCooking(selectedOrder.id)}
           />
         </main>
       </div>
@@ -125,7 +121,7 @@ export default function OrderBoardPage() {
       {isOpen && !popupHidden && rejectTargetId == null && (
         <NewOrderPopup
           orders={board.pendingOrders}
-          onAccept={accept}
+          onAccept={(id, m) => void accept(id, m)}
           onReject={setRejectTargetId}
           onLater={() => setPopupHidden(true)}
         />

@@ -1,16 +1,22 @@
-import type { OrderHistoryRow, TodaySummary } from '../types/sales'
+import type { OrderHistoryItem, TodaySummary } from '../types/sales'
 
+// 서버가 꺼져 있거나 내 가게가 없을 때 보여 주는 목업 (모양은 owner-server 응답과 같다)
 export const MOCK_TODAY_SUMMARY: TodaySummary = {
-  date: '11월 26일(수)',
-  salesAmount: 412500,
-  salesDiff: 38000,
+  date: '2026-11-26',
   orderCount: 27,
-  orderCountYesterday: 23,
-  avgCookMinutes: 17,
-  targetCookMinutes: 20,
+  salesAmount: 412500,
+  canceledCount: 0,
   rejectedCount: 1,
-  rejectedNote: '재료 소진 1',
-  hourly: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map((hour) => ({ hour, count: [1, 4, 9, 6, 2][hour - 10] ?? 0 })),
+  yesterdayOrderCount: 23,
+  yesterdaySalesAmount: 374500,
+  avgCookMinutes: 17,
+  hourly: [
+    { hour: 10, count: 1 },
+    { hour: 11, count: 4 },
+    { hour: 12, count: 9 },
+    { hour: 13, count: 6 },
+    { hour: 14, count: 2 },
+  ],
   popularMenus: [
     { name: '떡볶이', count: 14, amount: 70000 },
     { name: '로제 떡볶이', count: 13, amount: 84500 },
@@ -20,15 +26,12 @@ export const MOCK_TODAY_SUMMARY: TodaySummary = {
   ],
 }
 
-export const MOCK_ORDER_HISTORY: OrderHistoryRow[] = [
-  { orderNo: '20261126-127', orderedAt: '14:26', menuSummary: '떡볶이 외 1개', totalPrice: 17500, paymentMethod: '카드', status: 'PENDING' },
-  { orderNo: '20261126-126', orderedAt: '14:10', menuSummary: '로제 떡볶이 외 2개', totalPrice: 22000, paymentMethod: '카드', status: 'COOKING' },
-  { orderNo: '20261126-125', orderedAt: '13:58', menuSummary: '참치김밥 x2', totalPrice: 11000, paymentMethod: '간편결제', status: 'COOKED' },
-  { orderNo: '20261126-124', orderedAt: '13:41', menuSummary: '모둠순대 외 1개', totalPrice: 12500, paymentMethod: '카드', status: 'DELIVERED' },
-  { orderNo: '20261126-123', orderedAt: '13:20', menuSummary: '떡볶이 x2', totalPrice: 13000, paymentMethod: '간편결제', status: 'DELIVERED' },
-  { orderNo: '20261126-122', orderedAt: '13:05', menuSummary: '모둠튀김 외 1개', totalPrice: 15000, paymentMethod: '카드', status: 'REJECTED' },
-  { orderNo: '20261126-121', orderedAt: '12:52', menuSummary: '로제 떡볶이', totalPrice: 9500, paymentMethod: '카드', status: 'DELIVERED' },
-  { orderNo: '20261126-120', orderedAt: '12:31', menuSummary: '로제 떡볶이, 모둠튀김', totalPrice: 14500, paymentMethod: '카드', status: 'DELIVERED' },
-  { orderNo: '20261126-119', orderedAt: '12:20', menuSummary: '참치김밥 외 2개', totalPrice: 16000, paymentMethod: '간편결제', status: 'DELIVERED' },
-  { orderNo: '20261126-118', orderedAt: '11:52', menuSummary: '떡볶이, 참치김밥', totalPrice: 12000, paymentMethod: '카드', status: 'DELIVERED' },
+export const MOCK_ORDER_HISTORY: OrderHistoryItem[] = [
+  { orderId: 127, orderedAt: '2026-11-26T14:26:00', menuSummary: '떡볶이 외 1개', totalPrice: 17500, paymentMethod: 'CARD', status: 'PENDING', itemCount: 2 },
+  { orderId: 126, orderedAt: '2026-11-26T14:10:00', menuSummary: '로제 떡볶이 외 2개', totalPrice: 22000, paymentMethod: 'CARD', status: 'ACCEPTED', itemCount: 3 },
+  { orderId: 125, orderedAt: '2026-11-26T13:58:00', menuSummary: '참치김밥', totalPrice: 11000, paymentMethod: 'EASY_PAY', status: 'COOKED', itemCount: 1 },
+  { orderId: 124, orderedAt: '2026-11-26T13:41:00', menuSummary: '모둠순대 외 1개', totalPrice: 12500, paymentMethod: 'CARD', status: 'DELIVERED', itemCount: 2 },
+  { orderId: 123, orderedAt: '2026-11-26T13:20:00', menuSummary: '떡볶이', totalPrice: 13000, paymentMethod: 'EASY_PAY', status: 'DELIVERED', itemCount: 1 },
+  { orderId: 122, orderedAt: '2026-11-26T13:05:00', menuSummary: '모둠튀김 외 1개', totalPrice: 15000, paymentMethod: 'CARD', status: 'REJECTED', itemCount: 2 },
+  { orderId: 121, orderedAt: '2026-11-26T12:52:00', menuSummary: '로제 떡볶이', totalPrice: 9500, paymentMethod: 'CARD', status: 'DELIVERED', itemCount: 1 },
 ]
