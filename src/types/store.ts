@@ -35,6 +35,8 @@ export interface StoreCreateRequest {
   phone: string
   categoryId: number | null
   businessNumber: string
+  minOrderAmount: number // 필수, 0원 이상
+  deliveryFee: number // 배달팁. 필수, 0원 이상
 }
 
 export interface StoreUpdateRequest {
