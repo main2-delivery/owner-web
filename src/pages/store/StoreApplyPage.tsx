@@ -5,6 +5,8 @@ import TextField from '../../components/common/TextField'
 import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import ImagePicker from '../../components/common/ImagePicker'
+import AddressSearchModal from '../../components/common/AddressSearchModal'
+import { joinAddress } from '../../utils/address'
 import { useStoreApplication } from '../../hooks/store/useStoreInfo'
 import { useStoreCategories } from '../../hooks/store/useStoreCategories'
 import { useAuth } from '../../hooks/auth/useAuth'
@@ -25,8 +27,9 @@ export default function StoreApplyPage() {
 }
 
 function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: ApplyExtra) => Promise<void> }) {
-  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', businessNumber: '', minOrderAmount: '', deliveryFee: '', address: '' })
+  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', businessNumber: '', minOrderAmount: '', deliveryFee: '', address: '', addressDetail: '' })
   const [image, setImage] = useState<string | null>(null)
+  const [searchingAddress, setSearchingAddress] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [sending, setSending] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
@@ -61,7 +64,8 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: Ap
       await onSubmit(
         {
           name: form.name.trim(),
-          address: form.address.trim(),
+          // 상세 주소(층·호수)는 따로 칸이 없어 도로명 주소 뒤에 이어 붙인다 (기존 가게 데이터와 같은 형식)
+          address: joinAddress(form.address, form.addressDetail),
           phone: form.phone.trim(),
           categoryId: Number(form.categoryId),
           businessNumber: form.businessNumber,
@@ -119,11 +123,21 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: Ap
             <TextField label="배달팁" value={form.deliveryFee} onChange={set('deliveryFee')} inputMode="numeric" placeholder="3000" suffix="원" error={show('deliveryFee')} />
           </div>
           <div className="address-row">
-            <TextField className="grow" label="가게 주소" value={form.address} onChange={set('address')} placeholder="도로명 주소" error={show('address')} />
-            <Button type="button" variant="outline" disabled title="주소 검색 API 연동 예정">
+            <TextField className="grow" label="가게 주소" value={form.address} onChange={set('address')} placeholder="주소 검색으로 도로명 주소를 골라 주세요" error={show('address')} />
+            <Button type="button" variant="outline" onClick={() => setSearchingAddress(true)}>
               주소 검색
             </Button>
           </div>
+          <TextField label="상세 주소 (선택)" value={form.addressDetail} maxLength={50} onChange={set('addressDetail')} placeholder="예) 2층, 101호" />
+          {searchingAddress && (
+            <AddressSearchModal
+              onSelect={(road) => {
+                setForm({ ...form, address: road })
+                setSearchingAddress(false)
+              }}
+              onClose={() => setSearchingAddress(false)}
+            />
+          )}
           <div className="field">
             <span>대표 이미지</span>
             <ImagePicker label="대표 이미지" value={image} onChange={setImage} placeholder="＋ 대표 이미지" height={96} />

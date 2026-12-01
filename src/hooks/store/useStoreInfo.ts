@@ -17,9 +17,24 @@ export function useStoreInfo() {
   return {
     source,
     store,
-    // 서버에 없는 값(소개·포장 할인)은 화면에만 남긴다
-    save: async (next: StoreDetail) => {
-      if (source !== 'api') return setStore(next)
+    // 서버에 없는 값(가게 소개)은 화면에만 남긴다
+    // 이름·카테고리·주소가 바뀌었으면 기본 정보 수정(PATCH)을 먼저 보낸다. 주소를 못 찾으면 여기서 멈춰서 나머지도 저장하지 않는다
+    // 저장된 가게(서버 값)를 돌려줘서 화면이 입력칸을 서버 값으로 다시 채우게 한다
+    save: async (next: StoreDetail): Promise<StoreDetail> => {
+      if (source !== 'api') {
+        setStore(next)
+        return next
+      }
+      const basicChanged =
+        next.name !== store.name || next.categoryId !== store.categoryId || next.address !== store.address
+      let basic: Partial<StoreDetail> = {}
+      if (basicChanged && next.categoryId != null) {
+        basic = await storeApi.updateBasicInfo(next.storeId, {
+          name: next.name,
+          categoryId: next.categoryId,
+          address: next.address,
+        })
+      }
       const saved = await storeApi.updateStore(next.storeId, {
         phone: next.phone ?? '',
         openTime: next.openTime,
@@ -30,7 +45,9 @@ export function useStoreInfo() {
         // 서버가 꺼져 있을 때 생긴 blob: 미리보기 주소는 서버에 보내지 않는다
         logoUrl: next.logoUrl?.startsWith('blob:') ? store.logoUrl : next.logoUrl,
       })
-      setStore({ ...next, ...saved })
+      const merged = { ...next, ...basic, ...saved }
+      setStore(merged)
+      return merged
     },
   }
 }

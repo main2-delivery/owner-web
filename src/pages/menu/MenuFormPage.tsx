@@ -14,10 +14,12 @@ import Toast from '../../components/common/Toast'
 import { apiErrorMessage } from '../../utils/apiError'
 import type { Menu } from '../../types/menu'
 
+const MAX_PRICE = 9_999_999 // owner-server MenuRequest.MAX_PRICE 와 같게
+
 // OWN-16: 메뉴 등록(/menus/new)·수정(/menus/:menuId). 연동 시 menuApi.create / update / remove
 export default function MenuFormPage() {
   const { menuId } = useParams()
-  const { find, save, remove, nextId, categories, loading } = useMenus()
+  const { find, save, remove, nextId, loading } = useMenus()
   const isNew = menuId == null
   const existing = isNew ? undefined : find(Number(menuId))
   if (!isNew && loading) return <div className="page center muted">메뉴를 불러오는 중이에요</div>
@@ -25,9 +27,8 @@ export default function MenuFormPage() {
   return (
     <MenuForm
       key={menuId ?? 'new'}
-      initial={existing ?? { menuId: nextId(), name: '', description: '', price: null, imageUrl: null, soldOut: false, hidden: false, representative: false, category: categories[0], dailyLimit: null }}
+      initial={existing ?? { menuId: nextId(), name: '', description: '', price: null, imageUrl: null, soldOut: false, hidden: false, representative: false, dailyLimit: null }}
       isNew={isNew}
-      categories={categories}
       onSave={save}
       onRemove={remove}
     />
@@ -37,12 +38,11 @@ export default function MenuFormPage() {
 interface FormProps {
   initial: Menu
   isNew: boolean
-  categories: string[]
   onSave: (menu: Menu) => Promise<void>
   onRemove: (menuId: number) => Promise<void>
 }
 
-function MenuForm({ initial, isNew, categories, onSave, onRemove }: FormProps) {
+function MenuForm({ initial, isNew, onSave, onRemove }: FormProps) {
   const navigate = useNavigate()
   const [menu, setMenu] = useState(initial)
   const [submitted, setSubmitted] = useState(false)
@@ -67,7 +67,9 @@ function MenuForm({ initial, isNew, categories, onSave, onRemove }: FormProps) {
   const set = (patch: Partial<Menu>) => setMenu((m) => ({ ...m, ...patch }))
 
   const nameError = !menu.name.trim() ? '메뉴 이름을 입력해 주세요' : menu.name.length > 100 ? '100자 이하로 입력해 주세요' : undefined
-  const priceError = menu.price == null ? '가격을 입력해 주세요' : undefined
+  // 서버 MenuRequest 와 같은 상한 (1,000만 원 이상은 등록 불가)
+  const priceError =
+    menu.price == null ? '가격을 입력해 주세요' : menu.price > MAX_PRICE ? `${MAX_PRICE.toLocaleString()}원 이하로 입력해 주세요` : undefined
 
   const submit = () => {
     setSubmitted(true)
@@ -98,16 +100,6 @@ function MenuForm({ initial, isNew, categories, onSave, onRemove }: FormProps) {
             </div>
             <div className="form-grid cols-2 grow">
               <TextField label="메뉴 이름" value={menu.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} error={submitted ? nameError : undefined} />
-              {categories.length > 0 && (
-                <label className="field">
-                  <span>카테고리</span>
-                  <select className="input" value={menu.category} onChange={(e) => set({ category: e.target.value })}>
-                    {categories.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
               <TextField
                 label="가격"
                 suffix="원"
@@ -117,7 +109,8 @@ function MenuForm({ initial, isNew, categories, onSave, onRemove }: FormProps) {
                   const digits = e.target.value.replace(/[^\d]/g, '')
                   set({ price: digits ? Number(digits) : null })
                 }}
-                error={submitted ? priceError : undefined}
+                // 상한을 넘으면 저장 전에도 바로 알려 준다
+                error={submitted || (menu.price ?? 0) > MAX_PRICE ? priceError : undefined}
               />
             </div>
           </div>
