@@ -14,7 +14,7 @@ const LOSS_TARGET_ID = 1 // 떡볶이 떡
 
 // OWN-22: 실사 보정. 세어 본 수량을 저장하면 재고 원장에 보정 기록이 남고, 로스율로 레시피 보정을 제안한다 (DUDU-65)
 export default function StocktakePage() {
-  const { ingredients, recipe, ledger, byId, applyStocktake, adjustRecipe } = useInventory()
+  const { ingredients, recipe, ledger, byId, applyStocktake, adjustRecipe, canChangeStock } = useInventory()
   const [counted, setCounted] = useState<Record<number, string>>({})
   const [suggestionDone, setSuggestionDone] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -29,7 +29,8 @@ export default function StocktakePage() {
       <PageHeader title="실사 보정" description="실제로 세어 본 수량을 입력하면 장부와의 차이를 기록해요">
         <SegmentTabs items={INVENTORY_TABS} />
         <Button
-          disabled={filled.length === 0}
+          disabled={filled.length === 0 || !canChangeStock}
+          title={canChangeStock ? undefined : '실사 보정 API 가 store-server 에 아직 없어요'}
           onClick={() => {
             applyStocktake(Object.fromEntries(filled.map(([id, v]) => [Number(id), Number(v)])))
             setCounted({})
