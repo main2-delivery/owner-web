@@ -164,7 +164,32 @@ h1, h2, h3, p { margin: 0; }
 .popup-items li span:last-child { text-align: right; }
 .popup-total { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
 .popup-total strong:last-child { font-size: 24px; }
-.popup-minutes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+/* 조리 예상 시간 슬라이더 (DUDU-86) — 새 주문 팝업·주문 상세 접수 */
+.cook-slider { display: flex; flex-direction: column; gap: 6px; }
+.cook-slider-head { display: flex; justify-content: space-between; align-items: baseline; }
+.cook-slider-label { font-size: 14px; color: var(--text-muted); }
+.cook-slider-value { font-size: 24px; color: var(--primary); }
+.cook-slider-track { position: relative; height: 28px; display: flex; align-items: center; }
+.cook-slider input[type='range'] {
+  --fill: 0%;
+  -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 4px; margin: 0; cursor: pointer;
+  background: linear-gradient(to right, var(--primary) var(--fill), var(--border-strong) var(--fill));
+}
+.cook-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff;
+  border: 3px solid var(--primary); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); cursor: grab;
+}
+.cook-slider input[type='range']::-moz-range-thumb {
+  width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--primary); cursor: grab;
+}
+.cook-slider input[type='range']:active::-webkit-slider-thumb { cursor: grabbing; }
+.cook-slider input[type='range']:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+.cook-slider input[type='range']:disabled { cursor: default; opacity: 0.5; }
+.cook-slider-recommend { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--blue); pointer-events: none; }
+.cook-slider-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
+.cook-slider-compact { gap: 0; }
+.cook-slider-compact .cook-slider-value { font-size: 18px; }
+.order-actions .cook-slider { flex: 1.6; min-width: 0; justify-content: center; }
 .popup-footer { display: flex; justify-content: space-between; }
 
 /* 거절 사유 */

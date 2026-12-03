@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import type { Order } from '../../types/order'
 import Modal from '../common/Modal'
 import Button from '../common/Button'
-import { COOK_MINUTE_OPTIONS } from '../../constants/order'
+import CookMinutesSlider from './CookMinutesSlider'
+import { COOK_MINUTES } from '../../constants/order'
 import { formatWon } from '../../utils/format'
 
 interface Props {
@@ -13,7 +15,11 @@ interface Props {
 
 export default function NewOrderPopup({ orders, onAccept, onReject, onLater }: Props) {
   const [order] = orders
+  // 슬라이더 값은 "어느 주문에서 고른 값인지"와 같이 기억한다 → 20초 반복 알림으로 다시 그려져도 유지,
+  // 다음 주문으로 넘어가면 기본값(20분)부터
+  const [picked, setPicked] = useState<{ orderId: number; minutes: number } | null>(null)
   if (!order) return null
+  const minutes = picked?.orderId === order.id ? picked.minutes : COOK_MINUTES.default
 
   return (
     <Modal width={560}>
@@ -40,14 +46,10 @@ export default function NewOrderPopup({ orders, onAccept, onReject, onLater }: P
         <strong>{formatWon(order.totalPrice)}</strong>
       </div>
 
-      <p className="muted">예상 조리 시간을 누르면 바로 접수돼요</p>
-      <div className="popup-minutes">
-        {COOK_MINUTE_OPTIONS.map((m) => (
-          <Button key={m} variant="outline" onClick={() => onAccept(order.id, m)}>
-            {m}분
-          </Button>
-        ))}
-      </div>
+      <CookMinutesSlider value={minutes} onChange={(m) => setPicked({ orderId: order.id, minutes: m })} />
+      <Button block onClick={() => onAccept(order.id, minutes)}>
+        {minutes}분으로 접수
+      </Button>
       <div className="popup-footer">
         <Button variant="secondary" onClick={() => onReject(order.id)}>
           거절
