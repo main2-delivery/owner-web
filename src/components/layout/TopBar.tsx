@@ -1,6 +1,7 @@
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 import { useTodaySummary } from '../../hooks/sales/useTodaySummary'
 import { useAuth } from '../../hooks/auth/useAuth'
+import AlertControls from './AlertControls'
 
 interface Props {
   isOpen: boolean
@@ -29,7 +30,7 @@ export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
       </div>
       <div className="topbar-center">오늘 주문 {summary ? summary.orderCount : '…'}건</div>
       <div className="topbar-right">
-        <span className="muted">알림음 켜짐</span>
+        <AlertControls />
         <span>{owner ? `${owner.name} 사장님` : ''}</span>
         <button className="btn btn-secondary btn-sm" onClick={onLogout}>
           로그아웃

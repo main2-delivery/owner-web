@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Order } from '../../types/order'
 import type { OrderStatus } from '../../types/common'
 import { ORDER_TABS, type OrderTab } from '../../constants/order'
@@ -30,7 +30,8 @@ async function loadTodayClosed(storeId: number) {
 }
 
 // 주문판 상태 관리. owner-server 진행 중 주문 + 접수·거절·조리 완료 API (서버가 꺼져 있으면 목업)
-export function useOrderBoard() {
+// 모든 화면에서 새 주문 알림을 받으려고 공통 레이아웃(OwnerLayout)이 한 번만 부르고, 화면들은 useOrderBoard() 로 같이 쓴다 (DUDU-96)
+export function useOrderBoardState() {
   const { source, store } = useCurrentStore()
   const [orders, setOrders] = useState<Order[]>([])
   const [tab, setTab] = useState<OrderTab>('NEW')
@@ -170,4 +171,15 @@ export function useOrderBoard() {
     actions,
     follow,
   }
+}
+
+export type OrderBoard = ReturnType<typeof useOrderBoardState>
+
+// 공통 레이아웃이 넣어 주는 주문판 상태 (SSE 구독은 레이아웃에서 한 번만)
+export const OrderBoardContext = createContext<OrderBoard | null>(null)
+
+export function useOrderBoard() {
+  const board = useContext(OrderBoardContext)
+  if (!board) throw new Error('useOrderBoard 는 OwnerLayout 안에서만 쓸 수 있어요')
+  return board
 }

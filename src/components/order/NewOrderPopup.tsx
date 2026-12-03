@@ -22,6 +22,7 @@ export default function NewOrderPopup({ orders, onAccept, onReject, onLater }: P
         <span className="muted">{order.history.orderedAt}</span>
       </header>
       <p className="popup-no">#{order.displayNo}</p>
+      <p className="popup-customer">주문자 <strong>{order.customerName ?? '고객'}</strong></p>
 
       <ul className="popup-items">
         {order.items.map((item) => (
@@ -32,7 +33,7 @@ export default function NewOrderPopup({ orders, onAccept, onReject, onLater }: P
           </li>
         ))}
       </ul>
-      {order.storeRequest && <div className="notice">가게 요청: {order.storeRequest}</div>}
+      <div className="notice">요청사항: {order.storeRequest || '없음'}</div>
 
       <div className="popup-total">
         <strong>결제금액</strong>

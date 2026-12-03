@@ -7,6 +7,7 @@ export interface OwnerOrderResponse {
   orderId: number
   storeId: number
   status: OrderStatus
+  customerName?: string | null // 주문자 표시명 (닉네임, 없으면 김*수). DUDU-96
   orderedAt: string
   acceptedAt: string | null
   cookedAt: string | null

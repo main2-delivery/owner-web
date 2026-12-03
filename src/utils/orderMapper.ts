@@ -18,6 +18,7 @@ export function toOrder(res: OwnerOrderResponse, cookMinutes?: number): Order {
     orderNo: `${ymd}-${res.orderId}`,
     displayNo: res.orderId,
     status: res.status,
+    customerName: res.customerName ?? undefined,
     paymentMethod: PAYMENT_LABEL[res.paymentMethod] ?? res.paymentMethod,
     items: res.items.map((i) => ({ name: i.menuName, quantity: i.quantity, price: i.unitPrice * i.quantity })),
     menuTotal: res.menuAmount,
