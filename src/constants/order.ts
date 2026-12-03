@@ -23,7 +23,12 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   CANCELED: '취소',
 }
 
-export const COOK_MINUTE_OPTIONS = [10, 20, 30, 40]
+// 접수 때 고르는 조리 예상 시간 슬라이더 (DUDU-86). 서버·DB는 5~120분까지 받으므로 범위를 넓힐 때 여기만 바꾸면 됨
+export const COOK_MINUTES = { min: 15, max: 60, step: 5, default: 20 }
+
+// 아무 값이나 슬라이더 범위·단위에 맞춘다 (추천 시간 등). 단위는 올림 (13분 → 15분, 22분 → 25분)
+export const toCookMinutesStep = (minutes: number) =>
+  Math.min(COOK_MINUTES.max, Math.max(COOK_MINUTES.min, Math.ceil(minutes / COOK_MINUTES.step) * COOK_MINUTES.step))
 
 export const REJECT_REASONS = ['재료 소진', '영업 종료', '배달 불가 지역', '기타 (직접 입력)']
 

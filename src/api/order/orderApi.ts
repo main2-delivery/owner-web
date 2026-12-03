@@ -10,6 +10,8 @@ export interface OwnerOrderResponse {
   customerName?: string | null // 주문자 표시명 (닉네임, 없으면 김*수). DUDU-96
   orderedAt: string
   acceptedAt: string | null
+  cookingMinutes: number | null // 접수 때 고른 조리 예상 시간(분). 서버에 저장돼 새로고침해도 유지 (DUDU-86)
+  estimatedReadyAt: string | null // 접수 시각 + 조리 예상 시간
   cookedAt: string | null
   completedAt: string | null
   canceledAt: string | null
