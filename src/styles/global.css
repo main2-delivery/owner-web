@@ -86,6 +86,15 @@ h1, h2, h3, p { margin: 0; }
 .topbar { height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--border); }
 .topbar-left, .topbar-right { display: flex; align-items: center; gap: 16px; font-size: 14px; }
 .topbar-center { font-size: 13px; color: var(--text-muted); }
+/* 주문 알림 설정 (DUDU-96) */
+.alert-controls { display: flex; align-items: center; gap: 8px; }
+.alert-toggle { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.alert-toggle.on { color: var(--primary); border-color: var(--primary); }
+.alert-toggle.off { color: var(--text-muted); }
+.alert-volume { width: 80px; accent-color: var(--primary); }
+.alert-new { background: var(--primary); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; text-decoration: none; }
+.popup-customer { font-size: 16px; color: var(--text-muted); }
+.popup-customer strong { color: var(--text); }
 .logo { color: var(--primary); font-weight: 900; font-size: 22px; }
 .open-chip { border: none; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 700; }
 .open-chip.on { background: #e3f7ec; color: #1f9d55; }

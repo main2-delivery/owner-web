@@ -4,7 +4,6 @@ import StatusTabs from '../../components/order/StatusTabs'
 import OrderList from '../../components/order/OrderList'
 import OrderDetail from '../../components/order/OrderDetail'
 import OrderActions from '../../components/order/OrderActions'
-import NewOrderPopup from '../../components/order/NewOrderPopup'
 import RejectReasonModal from '../../components/order/RejectReasonModal'
 import Toast from '../../components/common/Toast'
 import { useOrderBoard } from '../../hooks/order/useOrderBoard'
@@ -20,14 +19,7 @@ export default function OrderBoardPage() {
   const { actions, selectedOrder } = board
   const { isOpen, setIsOpen } = useStoreOpen()
 
-  const [popupHidden, setPopupHidden] = useState(false)
-  // 나중에 보기를 눌러도, 그 뒤에 새 주문이 들어오면 팝업을 다시 띄운다
-  const latestPendingId = Math.max(0, ...board.pendingOrders.map((o) => o.id))
-  const [seenPendingId, setSeenPendingId] = useState(latestPendingId)
-  if (latestPendingId > seenPendingId) {
-    setSeenPendingId(latestPendingId)
-    setPopupHidden(false)
-  }
+  // 새 주문 팝업·알림음은 모든 화면 공통(components/order/OrderAlertCenter, DUDU-96)
   const [rejectTargetId, setRejectTargetId] = useState<number | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -118,14 +110,6 @@ export default function OrderBoardPage() {
         </main>
       </div>
 
-      {isOpen && !popupHidden && rejectTargetId == null && (
-        <NewOrderPopup
-          orders={board.pendingOrders}
-          onAccept={(id, m) => void accept(id, m)}
-          onReject={setRejectTargetId}
-          onLater={() => setPopupHidden(true)}
-        />
-      )}
       {rejectTargetId != null && <RejectReasonModal onCancel={() => setRejectTargetId(null)} onConfirm={reject} />}
       {toast && <Toast message={toast} onClose={closeToast} />}
     </div>
