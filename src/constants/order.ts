@@ -30,7 +30,7 @@ export const COOK_MINUTES = { min: 15, max: 60, step: 5, default: 20 }
 export const toCookMinutesStep = (minutes: number) =>
   Math.min(COOK_MINUTES.max, Math.max(COOK_MINUTES.min, Math.ceil(minutes / COOK_MINUTES.step) * COOK_MINUTES.step))
 
-export const REJECT_REASONS = ['재료 소진', '영업 종료', '배달 불가 지역', '기타 (직접 입력)']
+export const REJECT_REASONS = ['재료 소진', '영업 종료', '배달 불가 지역']
 
 // 신규 주문이 이 시간(분) 넘게 접수되지 않으면 접수 지연 띠 배너를 띄운다
 export const ACCEPT_DELAY_MINUTES = 5
