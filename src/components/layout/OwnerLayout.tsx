@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router'
 import TopBar from './TopBar'
-import NavBar from './NavBar'
+import NavBar, { SideNav } from './NavBar'
 import LogoutModal from './LogoutModal'
 import Toast from '../common/Toast'
 import { StoreOpenContext } from '../../hooks/store/useStoreOpen'
@@ -10,7 +10,7 @@ import { storeApi } from '../../api/store/storeApi'
 import { apiErrorMessage } from '../../utils/apiError'
 import { logout } from '../../hooks/auth/useAuth'
 
-// 로그인 후 모든 화면의 틀: 상단 바 + 내비 바 + 화면 내용
+// 로그인 후 모든 화면의 틀: 얇은 상단 바 + 왼쪽 아이콘 메뉴 + 흰 화면(위쪽 작은 탭 + 내용)
 // 영업중/준비중은 가게의 실제 영업 상태(OPEN·PREPARING)를 쓰고, 바꾸면 owner-server 에 저장한다 (DUDU-18)
 export default function OwnerLayout() {
   const navigate = useNavigate()
@@ -36,9 +36,14 @@ export default function OwnerLayout() {
     <StoreOpenContext value={{ isOpen, setIsOpen }}>
       <div className="app-shell">
         <TopBar isOpen={isOpen} onToggleOpen={() => setIsOpen(!isOpen)} onLogout={() => setShowLogout(true)} />
-        <NavBar />
-        <div className="app-main">
-          <Outlet />
+        <div className="app-body">
+          <NavBar />
+          <div className="app-panel">
+            <SideNav />
+            <div className="app-main">
+              <Outlet />
+            </div>
+          </div>
         </div>
         {showLogout && <LogoutModal onCancel={() => setShowLogout(false)} onConfirm={() => void logout().finally(() => navigate('/login', { replace: true }))} />}
         {toast && <Toast message={toast} onClose={closeToast} />}

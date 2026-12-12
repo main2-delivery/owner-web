@@ -1,0 +1,150 @@
+import type { Order } from '../../types/order'
+import { STATUS_LABEL, COOK_MINUTE_OPTIONS } from '../../constants/order'
+import { formatWon } from '../../utils/format'
+
+interface Props {
+  order: Order
+  expanded: boolean // 누르면 펼쳐서 요청사항·금액·조리 시간 선택을 보여 준다
+  recommendation?: { minutes: number; reason: string } | null
+  busy?: boolean
+  onToggle: () => void
+  onAccept: (minutes: number) => void
+  onReject: () => void
+  onFinishCooking: () => void
+}
+
+// 주문판 한 줄 카드 (리디자인): 왼쪽 시각·상태 / 가운데 메뉴·주소 / 오른쪽 버튼
+export default function OrderCard({ order, expanded, recommendation, busy, onToggle, ...on }: Props) {
+  const pending = order.status === 'PENDING'
+  const cooking = order.status === 'ACCEPTED' || order.status === 'COOKING'
+  const menuCount = order.items.reduce((n, i) => n + i.quantity, 0)
+  const hasRequest = Boolean(order.storeRequest || order.deliveryRequest)
+
+  return (
+    <article className={`order-card${pending ? ' is-new' : ''}${expanded ? ' is-open' : ''}`}>
+      <div className="order-card-main">
+        <button className="order-card-body" onClick={onToggle} aria-expanded={expanded}>
+          <div className="order-time">
+            <strong>{order.history.orderedAt}</strong>
+            <span>{pending ? `${order.elapsedMinutes}분째 대기` : STATUS_LABEL[order.status]}</span>
+          </div>
+          <div className="order-info">
+            <div className="order-title">
+              <b>#{order.displayNo}</b>
+              <span>
+                [메뉴 {menuCount}개] {formatWon(order.totalPrice)}
+              </span>
+              <span className="pill pill-green">{order.paymentMethod}</span>
+              {hasRequest && <span className="pill pill-orange">요청 있음</span>}
+            </div>
+            <p className="order-items">{order.items.map((i) => `${i.name} ${i.quantity}`).join(' / ')}</p>
+            <p className="order-addr">
+              {order.deliveryAddress}
+              {order.deliveryRequest ? ` · ${order.deliveryRequest}` : ''}
+            </p>
+          </div>
+        </button>
+
+        <div className="order-card-actions">
+          {pending && (
+            <>
+              <button className="act act-ghost text-danger" disabled={busy} onClick={on.onReject}>
+                거절
+              </button>
+              <button className="act act-primary" disabled={busy} onClick={onToggle}>
+                {expanded ? '시간 선택' : '접수하기'}
+              </button>
+            </>
+          )}
+          {cooking && (
+            <>
+              <div className="act act-info">
+                <span>조리 중</span>
+                <b>{order.cookMinutes != null ? `${order.cookMinutes}분` : '—'}</b>
+              </div>
+              <button className="act act-primary" disabled={busy} onClick={on.onFinishCooking}>
+                조리 완료
+              </button>
+            </>
+          )}
+          {order.status === 'COOKED' && (
+            <div className="act act-info act-wide">
+              <b>로봇 픽업 대기</b>
+              <span>{order.history.cookedAt ? `${order.history.cookedAt} 조리 완료` : ''}</span>
+            </div>
+          )}
+          {(order.status === 'DELIVERING' || order.status === 'DELIVERED') && (
+            <div className="act act-info act-blue act-wide">
+              <b>{order.status === 'DELIVERING' ? '로봇 배달 중' : '배달 완료'}</b>
+              <span>{order.history.pickedUpAt ? `${order.history.pickedUpAt} 픽업` : ''}</span>
+            </div>
+          )}
+          {(order.status === 'REJECTED' || order.status === 'CANCELED') && (
+            <div className="act act-info act-red act-wide">
+              <b>{STATUS_LABEL[order.status]}</b>
+              <span>{order.rejectReason ?? ''}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="order-card-detail">
+          {(order.storeRequest || order.deliveryRequest) && (
+            <div className="order-requests">
+              {order.storeRequest && (
+                <p>
+                  <b>가게 요청</b> {order.storeRequest}
+                </p>
+              )}
+              {order.deliveryRequest && (
+                <p>
+                  <b>배달 요청</b> {order.deliveryRequest}
+                </p>
+              )}
+            </div>
+          )}
+          <dl className="order-sum">
+            {order.items.map((i) => (
+              <div key={i.name}>
+                <dt>
+                  {i.name} × {i.quantity}
+                </dt>
+                <dd>{formatWon(i.price)}</dd>
+              </div>
+            ))}
+            <div className="muted-row">
+              <dt>배달비</dt>
+              <dd>{formatWon(order.deliveryFee)}</dd>
+            </div>
+            <div className="total-row">
+              <dt>결제금액</dt>
+              <dd>{formatWon(order.totalPrice)}</dd>
+            </div>
+          </dl>
+          {pending && (
+            <div className="minute-pick">
+              <p>
+                <b>조리 시간을 고르면 바로 접수돼요</b>
+                {recommendation && <span className="muted"> · 추천 {recommendation.minutes}분 ({recommendation.reason})</span>}
+              </p>
+              <div className="minute-grid">
+                {COOK_MINUTE_OPTIONS.map((m) => (
+                  <button
+                    key={m}
+                    className={`minute-btn${m === recommendation?.minutes ? ' recommended' : ''}`}
+                    disabled={busy}
+                    onClick={() => on.onAccept(m)}
+                  >
+                    {m === recommendation?.minutes && <span className="minute-badge">추천</span>}
+                    {m}분
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  )
+}
