@@ -389,6 +389,7 @@ h1, h2, h3, p { margin: 0; }
 .legend .seg-closed::before { background: var(--border); }
 .inline-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
 .inline-form .input, .inline-form .btn { height: 48px; }
+.closure-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 
 /* ---------- OWN-15·16 메뉴 ---------- */
 .menu-count { padding: 0 4px; font-size: 15px; }
@@ -506,6 +507,7 @@ body { background: #f4efec; font-size: 14px; }
 .open-pill.on { color: var(--green); }
 .open-pill.off { color: var(--text-muted); }
 .open-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.closure-pill { color: var(--danger); border-color: var(--danger-weak); background: var(--danger-weak); text-decoration: none; font-weight: 700; }
 
 /* 본문: 왼쪽 아이콘 메뉴 + 둥근 흰 화면 */
 .app-body { flex: 1; min-height: 0; display: flex; padding: 0 12px 12px 0; }

@@ -4,14 +4,14 @@ import Button from '../../components/common/Button'
 import Toggle from '../../components/common/Toggle'
 import Toast from '../../components/common/Toast'
 import { useBusinessHours } from '../../hooks/store/useStoreInfo'
+import ClosureCard from '../../components/store/ClosureCard'
 import { WEEKDAYS, daySegments, nextTransition, todayKey } from '../../utils/businessHours'
 import type { BusinessHour } from '../../types/store'
 
-// OWN-14: 영업시간·브레이크·휴무. 저장하면 서버 스케줄러가 영업중/준비중을 자동 전환한다 (DUDU-66, 백엔드 미구현)
+// OWN-14: 영업시간·브레이크·휴무. 요일별 영업시간·자동 전환은 백엔드 미구현(DUDU-66), 임시 휴무는 서버 연동(DUDU-98)
 export default function BusinessHoursPage() {
-  const { hours, holidays, autoSwitch, setHours, setAutoSwitch, addHoliday, removeHoliday } = useBusinessHours()
+  const { hours, autoSwitch, setHours, setAutoSwitch } = useBusinessHours()
   const [draft, setDraft] = useState(hours)
-  const [newHoliday, setNewHoliday] = useState({ date: '', memo: '' })
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
 
@@ -106,34 +106,7 @@ export default function BusinessHoursPage() {
             </div>
             <p className="accent-text">{autoSwitch ? (next ? `다음 전환: ${next}` : '오늘 남은 전환이 없어요') : '자동 전환이 꺼져 있어요'}</p>
           </section>
-          <section className="card grow">
-            <h3>임시 휴무</h3>
-            {holidays.map((h) => (
-              <div key={h.id} className="soft-row">
-                <span>
-                  {h.date} {h.memo}
-                </span>
-                <button type="button" className="text-danger" onClick={() => removeHoliday(h.id)}>
-                  삭제
-                </button>
-              </div>
-            ))}
-            <form
-              className="inline-form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!newHoliday.date.trim()) return
-                addHoliday(newHoliday.date.trim(), newHoliday.memo.trim())
-                setNewHoliday({ date: '', memo: '' })
-              }}
-            >
-              <input className="input" placeholder="12.31(수)" value={newHoliday.date} onChange={(e) => setNewHoliday({ ...newHoliday, date: e.target.value })} aria-label="휴무 날짜" />
-              <input className="input" placeholder="사유" value={newHoliday.memo} onChange={(e) => setNewHoliday({ ...newHoliday, memo: e.target.value })} aria-label="휴무 사유" />
-              <Button type="submit" variant="outline" disabled={!newHoliday.date.trim()}>
-                ＋ 추가
-              </Button>
-            </form>
-          </section>
+          <ClosureCard onToast={setToast} />
         </aside>
       </div>
       {toast && <Toast message={toast} onClose={closeToast} />}

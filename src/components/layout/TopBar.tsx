@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 import AlertControls from './AlertControls'
 
@@ -22,6 +23,12 @@ export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
         <span className="dot" aria-hidden="true" />
         {isOpen ? '영업중' : '준비중'}
       </button>
+      {/* 임시 휴무 중이면 영업 상태와 상관없이 고객 앱에서 주문을 받지 않는다 (DUDU-98) */}
+      {store.activeClosure && (
+        <Link to="/store/hours" className="top-pill closure-pill" title={`${store.activeClosure.reason} · 누르면 영업시간 화면으로`}>
+          임시 휴무 중 · ~{store.activeClosure.endAt.slice(5, 16).replace('-', '.').replace('T', ' ')}
+        </Link>
+      )}
       <div className="topbar-right">
         {/* 알림음 켜기·끄기, 볼륨, 다른 화면에서 새 주문 바로가기 (DUDU-96) */}
         <AlertControls />
