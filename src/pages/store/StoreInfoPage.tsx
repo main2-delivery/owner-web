@@ -140,8 +140,20 @@ function StoreInfoForm({ store, save }: { store: StoreDetail; save: (next: Store
           )}
           <label className="field">
             <span>가게 소개</span>
-            <textarea className="input textarea" rows={3} maxLength={300} value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+            <textarea className="input textarea" rows={3} maxLength={500} value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           </label>
+          <label className="field">
+            <span>가게 알림</span>
+            <textarea
+              className="input textarea"
+              rows={3}
+              maxLength={1000}
+              placeholder="예) 12월 31일은 오후 6시까지만 영업해요"
+              value={draft.notice ?? ''}
+              onChange={(e) => setDraft({ ...draft, notice: e.target.value })}
+            />
+          </label>
+          <p className="muted">가게 소개는 500자, 가게 알림은 1,000자까지 쓸 수 있어요. 비우고 저장하면 지워져요.</p>
         </section>
       </div>
       {toast && <Toast message={toast} onClose={closeToast} />}

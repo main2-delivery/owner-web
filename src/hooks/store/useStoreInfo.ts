@@ -1,13 +1,16 @@
 import axios from 'axios'
+import { useEffect } from 'react'
 import { createMockStore, useMockStore } from '../../utils/mockStore'
 import { storeApi } from '../../api/store/storeApi'
-import { MOCK_BUSINESS_HOURS, MOCK_HOLIDAYS } from '../../mocks/store'
+import { MOCK_BUSINESS_HOURS, MOCK_CLOSURES } from '../../mocks/store'
 import { resetCurrentStore, useCurrentStore } from './useCurrentStore'
-import type { BusinessHour, Holiday, StoreCreateRequest, StoreDetail } from '../../types/store'
+import type { BusinessHour, StoreClosure, StoreClosureRequest, StoreCreateRequest, StoreDetail } from '../../types/store'
 
-// 가게 정보·입점 신청은 owner-server(storeApi)와 연동한다. 영업시간·휴무일은 아직 목업
+// 가게 정보·소개·알림·입점 신청·임시 휴무는 owner-server(storeApi)와 연동한다. 요일별 영업시간은 아직 목업
 const hours = createMockStore<BusinessHour[]>(MOCK_BUSINESS_HOURS)
-const holidays = createMockStore<Holiday[]>(MOCK_HOLIDAYS)
+const closures = createMockStore<StoreClosure[]>([])
+const closuresLoading = createMockStore(true)
+let closuresKey: string | null = null
 const autoSwitch = createMockStore(true)
 // 입점 신청 결과. null 이면 아직 신청 전
 const application = createMockStore<(StoreCreateRequest & { appliedAt: string }) | null>(null)
@@ -17,7 +20,6 @@ export function useStoreInfo() {
   return {
     source,
     store,
-    // 서버에 없는 값(가게 소개)은 화면에만 남긴다
     // 이름·카테고리·주소가 바뀌었으면 기본 정보 수정(PATCH)을 먼저 보낸다. 주소를 못 찾으면 여기서 멈춰서 나머지도 저장하지 않는다
     // 저장된 가게(서버 값)를 돌려줘서 화면이 입력칸을 서버 값으로 다시 채우게 한다
     save: async (next: StoreDetail): Promise<StoreDetail> => {
@@ -45,7 +47,12 @@ export function useStoreInfo() {
         // 서버가 꺼져 있을 때 생긴 blob: 미리보기 주소는 서버에 보내지 않는다
         logoUrl: next.logoUrl?.startsWith('blob:') ? store.logoUrl : next.logoUrl,
       })
-      const merged = { ...next, ...basic, ...saved }
+      // 가게 소개·알림은 따로 저장한다 (바뀐 경우만)
+      let notice: Partial<StoreDetail> = {}
+      if ((next.description ?? '') !== (store.description ?? '') || (next.notice ?? '') !== (store.notice ?? '')) {
+        notice = await storeApi.updateNotice(next.storeId, { description: next.description ?? '', notice: next.notice ?? '' })
+      }
+      const merged = { ...next, ...basic, ...saved, ...notice }
       setStore(merged)
       return merged
     },
@@ -55,12 +62,57 @@ export function useStoreInfo() {
 export function useBusinessHours() {
   return {
     hours: useMockStore(hours),
-    holidays: useMockStore(holidays),
     autoSwitch: useMockStore(autoSwitch),
     setHours: hours.set,
     setAutoSwitch: autoSwitch.set,
-    addHoliday: (date: string, memo: string) => holidays.set((prev) => [...prev, { id: Date.now(), date, memo }]),
-    removeHoliday: (id: number) => holidays.set((prev) => prev.filter((h) => h.id !== id)),
+  }
+}
+
+const byStart = (a: StoreClosure, b: StoreClosure) => a.startAt.localeCompare(b.startAt)
+
+// 임시 휴무 (DUDU-98). 서버가 기간 겹침·최대 30일·사유 길이를 검사하고, 끝난 휴무는 목록에서 뺀다
+export function useStoreClosures() {
+  const { source, store, setStore } = useCurrentStore()
+  const list = useMockStore(closures)
+  const loading = useMockStore(closuresLoading) || source === 'loading'
+
+  useEffect(() => {
+    if (source === 'loading') return
+    const key = `${source}:${store.storeId}`
+    if (closuresKey === key) return
+    closuresKey = key
+    if (source === 'mock') {
+      closures.set(MOCK_CLOSURES)
+      closuresLoading.set(false)
+      return
+    }
+    closuresLoading.set(true)
+    storeApi
+      .getClosures(store.storeId)
+      .then((data) => closures.set(data))
+      .catch(() => {
+        closuresKey = null
+      })
+      .finally(() => closuresLoading.set(false))
+  }, [source, store.storeId])
+
+  return {
+    closures: list,
+    loading,
+    create: async (req: StoreClosureRequest) => {
+      const saved =
+        source === 'api'
+          ? await storeApi.createClosure(store.storeId, req)
+          : { closureId: Date.now(), ...req, active: false }
+      closures.set((prev) => [...prev, saved].sort(byStart))
+      if (saved.active) setStore({ ...store, activeClosure: saved }) // 상단 바 "임시 휴무 중" 바로 반영
+    },
+    // 진행 중이면 지금 끝내고, 시작 전이면 취소한다. 어느 쪽이든 목록에서 빠진다
+    end: async (closureId: number) => {
+      if (source === 'api') await storeApi.endClosure(store.storeId, closureId)
+      closures.set((prev) => prev.filter((c) => c.closureId !== closureId))
+      if (store.activeClosure?.closureId === closureId) setStore({ ...store, activeClosure: null })
+    },
   }
 }
 
