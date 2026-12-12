@@ -674,3 +674,9 @@ body { background: #f4efec; font-size: 14px; }
   .order-card-main { flex-direction: column; align-items: stretch; }
   .order-card-actions { justify-content: flex-end; }
 }
+.ledger-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+.ledger-filters .input { min-width: 0; }
+.ledger li.ledger-entry { flex-direction: column; gap: 2px; }
+.ledger-entry .ledger-main, .ledger-entry .ledger-sub { display: flex; gap: 10px; align-items: baseline; }
+.ledger-entry .ledger-sub { font-size: 13px; }
+.ledger li.ledger-entry .muted { width: auto; }
