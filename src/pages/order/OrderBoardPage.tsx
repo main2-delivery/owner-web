@@ -1,14 +1,12 @@
 import { useCallback, useState } from 'react'
 import Banner from '../../components/layout/Banner'
 import StatusTabs from '../../components/order/StatusTabs'
-import OrderList from '../../components/order/OrderList'
-import OrderDetail from '../../components/order/OrderDetail'
-import OrderActions from '../../components/order/OrderActions'
+import OrderCard from '../../components/order/OrderCard'
 import RejectReasonModal from '../../components/order/RejectReasonModal'
 import Toast from '../../components/common/Toast'
 import { useOrderBoard } from '../../hooks/order/useOrderBoard'
 import { useStoreOpen } from '../../hooks/store/useStoreOpen'
-import { ACCEPT_DELAY_MINUTES, BUSY_PENDING_COUNT, ORDERS_PER_MINUTE_LIMIT } from '../../constants/order'
+import { ACCEPT_DELAY_MINUTES, BUSY_PENDING_COUNT, ORDERS_PER_MINUTE_LIMIT, ORDER_TABS } from '../../constants/order'
 import { recommendCookMinutes } from '../../utils/cookTime'
 import { apiErrorMessage } from '../../utils/apiError'
 
@@ -33,7 +31,10 @@ export default function OrderBoardPage() {
   const delayed = oldest != null && oldest.elapsedMinutes >= ACCEPT_DELAY_MINUTES
 
   const queued = board.orders.filter((o) => o.status === 'ACCEPTED' || o.status === 'COOKING').length
-  const recommendation = selectedOrder?.status === 'PENDING' ? recommendCookMinutes(selectedOrder, queued) : null
+  // 오늘 날짜 "12월 11일 (금)"
+  const now = new Date()
+  const today = `${now.getMonth() + 1}월 ${now.getDate()}일 (${'일월화수목금토'[now.getDay()]})`
+  const activeTab = ORDER_TABS.find((t) => t.key === board.tab)!
 
   // 서버 처리 중에는 버튼을 막고, 실패하면 서버 에러 문구(예: 이미 취소된 주문)를 띄운다
   const run = async (task: () => Promise<void>, done: string) => {
@@ -84,29 +85,40 @@ export default function OrderBoardPage() {
       )}
 
       <div className="board-body">
-        <aside className="board-left">
+        {/* 주문 카드 목록. 위쪽 상태 탭(개수)으로 거르고, 카드를 누르면 펼쳐서 요청사항·금액·조리 시간 선택 */}
+        <main className="board-main">
+          <header className="board-head">
+            <h1>주문 접수</h1>
+            <span className="muted">
+              {today} · {activeTab.label} {board.visibleOrders.length}건
+            </span>
+          </header>
           <StatusTabs active={board.tab} counts={board.counts} onChange={board.setTab} />
-          <OrderList
-            orders={board.visibleOrders}
-            selectedId={selectedOrder?.id ?? null}
-            onSelect={board.setSelectedId}
-          />
           {board.pendingOrders.length >= BUSY_PENDING_COUNT && (
             <p className="busy-note">
               <span className="pill pill-yellow">주문 몰림 보호 · 1분에 {ORDERS_PER_MINUTE_LIMIT}건까지 접수</span>
             </p>
           )}
-        </aside>
-        <main className="board-right">
-          <OrderDetail order={selectedOrder} recommendation={recommendation} />
-          <OrderActions
-            order={selectedOrder}
-            recommendedMinutes={recommendation?.minutes}
-            busy={busy}
-            onAccept={(m) => selectedOrder && void accept(selectedOrder.id, m)}
-            onReject={() => selectedOrder && setRejectTargetId(selectedOrder.id)}
-            onFinishCooking={() => selectedOrder && void finishCooking(selectedOrder.id)}
-          />
+          {board.visibleOrders.length === 0 ? (
+            <div className="empty card">
+              <strong>{activeTab.label} 주문이 없어요</strong>
+              <p className="muted">새 주문이 들어오면 알림음과 함께 팝업이 떠요</p>
+            </div>
+          ) : (
+            board.visibleOrders.map((o) => (
+              <OrderCard
+                key={o.id}
+                order={o}
+                expanded={selectedOrder?.id === o.id}
+                recommendation={o.status === 'PENDING' ? recommendCookMinutes(o, queued) : null}
+                busy={busy}
+                onToggle={() => board.setSelectedId(selectedOrder?.id === o.id ? null : o.id)}
+                onAccept={(m) => void accept(o.id, m)}
+                onReject={() => setRejectTargetId(o.id)}
+                onFinishCooking={() => void finishCooking(o.id)}
+              />
+            ))
+          )}
         </main>
       </div>
 
