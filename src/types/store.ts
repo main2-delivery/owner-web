@@ -26,7 +26,6 @@ export interface StoreDetail {
   logoUrl: string | null
   // 아래는 백엔드에 아직 없는 화면 전용 값
   description?: string
-  takeoutDiscount?: number
 }
 
 export interface StoreCreateRequest {
@@ -35,6 +34,15 @@ export interface StoreCreateRequest {
   phone: string
   categoryId: number | null
   businessNumber: string
+  minOrderAmount: number // 필수, 0원 이상
+  deliveryFee: number // 배달팁. 필수, 0원 이상
+}
+
+// 가게 기본 정보 수정 (PATCH /api/owner/stores/{id}/basic-info). 셋 다 필수, 주소가 바뀌면 서버가 좌표도 다시 구함
+export interface StoreBasicInfoRequest {
+  name: string
+  categoryId: number
+  address: string
 }
 
 export interface StoreUpdateRequest {

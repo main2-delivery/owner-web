@@ -1,5 +1,7 @@
 import type { Order } from '../../types/order'
-import { STATUS_LABEL, COOK_MINUTE_OPTIONS } from '../../constants/order'
+import { useState } from 'react'
+import { STATUS_LABEL, COOK_MINUTES, toCookMinutesStep } from '../../constants/order'
+import CookMinutesSlider from './CookMinutesSlider'
 import { formatWon } from '../../utils/format'
 
 interface Props {
@@ -19,6 +21,10 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
   const cooking = order.status === 'ACCEPTED' || order.status === 'COOKING'
   const menuCount = order.items.reduce((n, i) => n + i.quantity, 0)
   const hasRequest = Boolean(order.storeRequest || order.deliveryRequest)
+  // 조리 시간: 추천 시간(5분 단위로 맞춤)부터 시작, 슬라이더로 바꿀 수 있음
+  const recommended = recommendation ? toCookMinutesStep(recommendation.minutes) : undefined
+  const [picked, setPicked] = useState<number | null>(null)
+  const minutes = picked ?? recommended ?? COOK_MINUTES.default
 
   return (
     <article className={`order-card${pending ? ' is-new' : ''}${expanded ? ' is-open' : ''}`}>
@@ -125,21 +131,14 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
           {pending && (
             <div className="minute-pick">
               <p>
-                <b>조리 시간을 고르면 바로 접수돼요</b>
-                {recommendation && <span className="muted"> · 추천 {recommendation.minutes}분 ({recommendation.reason})</span>}
+                <b>조리 시간을 정하고 접수하세요</b>
+                {recommendation && <span className="muted"> · 추천 {recommended}분 ({recommendation.reason})</span>}
               </p>
-              <div className="minute-grid">
-                {COOK_MINUTE_OPTIONS.map((m) => (
-                  <button
-                    key={m}
-                    className={`minute-btn${m === recommendation?.minutes ? ' recommended' : ''}`}
-                    disabled={busy}
-                    onClick={() => on.onAccept(m)}
-                  >
-                    {m === recommendation?.minutes && <span className="minute-badge">추천</span>}
-                    {m}분
-                  </button>
-                ))}
+              <div className="minute-row">
+                <CookMinutesSlider compact value={minutes} recommended={recommended} disabled={busy} onChange={setPicked} />
+                <button className="act act-primary" disabled={busy} onClick={() => on.onAccept(minutes)}>
+                  {minutes}분 접수
+                </button>
               </div>
             </div>
           )}

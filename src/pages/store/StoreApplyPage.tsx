@@ -5,6 +5,8 @@ import TextField from '../../components/common/TextField'
 import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import ImagePicker from '../../components/common/ImagePicker'
+import AddressSearchModal from '../../components/common/AddressSearchModal'
+import { joinAddress } from '../../utils/address'
 import { useStoreApplication } from '../../hooks/store/useStoreInfo'
 import { useStoreCategories } from '../../hooks/store/useStoreCategories'
 import { useAuth } from '../../hooks/auth/useAuth'
@@ -13,7 +15,9 @@ import type { StoreCreateRequest } from '../../types/store'
 
 const BUSINESS_NO = /^\d{3}-\d{2}-\d{5}$/
 
-type ApplyExtra = { minOrderAmount: number | null; logoUrl: string | null }
+const AMOUNT = /^\d+$/
+
+type ApplyExtra = { logoUrl: string | null }
 
 // OWN-12: 입점 신청 → 입점 완료(지금은 자동 승인). storeApi.apply (POST /api/owner/stores, DUDU-17)
 export default function StoreApplyPage() {
@@ -23,8 +27,9 @@ export default function StoreApplyPage() {
 }
 
 function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: ApplyExtra) => Promise<void> }) {
-  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', businessNumber: '', minOrderAmount: '', address: '' })
+  const [form, setForm] = useState({ name: '', categoryId: '', phone: '', businessNumber: '', minOrderAmount: '', deliveryFee: '', address: '', addressDetail: '' })
   const [image, setImage] = useState<string | null>(null)
+  const [searchingAddress, setSearchingAddress] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [sending, setSending] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
@@ -41,7 +46,11 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: Ap
   if (!form.phone.trim()) errors.phone = '전화번호를 입력해 주세요'
   if (!form.address.trim()) errors.address = '주소를 입력해 주세요'
   if (!BUSINESS_NO.test(form.businessNumber)) errors.businessNumber = '000-00-00000 형식으로 입력해 주세요'
-  if (form.minOrderAmount && !/^\d+$/.test(form.minOrderAmount)) errors.minOrderAmount = '숫자만 입력해 주세요'
+  // 최소 주문 금액·배달팁은 입점하자마자 고객 앱에 보이므로 필수 (0원도 가능: 최소주문 없음·무료 배달)
+  if (!form.minOrderAmount.trim()) errors.minOrderAmount = '최소 주문 금액을 입력해 주세요 (없으면 0)'
+  else if (!AMOUNT.test(form.minOrderAmount.trim())) errors.minOrderAmount = '숫자만 입력해 주세요'
+  if (!form.deliveryFee.trim()) errors.deliveryFee = '배달팁을 입력해 주세요 (무료면 0)'
+  else if (!AMOUNT.test(form.deliveryFee.trim())) errors.deliveryFee = '숫자만 입력해 주세요'
   const show = (key: keyof typeof form) => (submitted ? errors[key] : undefined)
 
   // 주소는 서버가 위경도로 바꾸고(카카오), 못 찾으면 그 문구를 그대로 보여 준다
@@ -55,12 +64,15 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: Ap
       await onSubmit(
         {
           name: form.name.trim(),
-          address: form.address.trim(),
+          // 상세 주소(층·호수)는 따로 칸이 없어 도로명 주소 뒤에 이어 붙인다 (기존 가게 데이터와 같은 형식)
+          address: joinAddress(form.address, form.addressDetail),
           phone: form.phone.trim(),
           categoryId: Number(form.categoryId),
           businessNumber: form.businessNumber,
+          minOrderAmount: Number(form.minOrderAmount.trim()),
+          deliveryFee: Number(form.deliveryFee.trim()),
         },
-        { minOrderAmount: form.minOrderAmount ? Number(form.minOrderAmount) : null, logoUrl: image },
+        { logoUrl: image },
       )
     } catch (err) {
       setServerError(apiErrorMessage(err, '입점 신청을 보내지 못했어요. 잠시 후 다시 시도해 주세요'))
@@ -108,13 +120,24 @@ function ApplyForm({ onSubmit }: { onSubmit: (req: StoreCreateRequest, extra: Ap
             <TextField label="대표자명" value={owner?.name ?? ''} disabled placeholder="회원가입 때 입력한 이름" />
             <TextField label="사업자등록번호" value={form.businessNumber} onChange={set('businessNumber')} placeholder="000-00-00000" error={show('businessNumber')} />
             <TextField label="최소 주문 금액" value={form.minOrderAmount} onChange={set('minOrderAmount')} inputMode="numeric" placeholder="12000" suffix="원" error={show('minOrderAmount')} />
+            <TextField label="배달팁" value={form.deliveryFee} onChange={set('deliveryFee')} inputMode="numeric" placeholder="3000" suffix="원" error={show('deliveryFee')} />
           </div>
           <div className="address-row">
-            <TextField className="grow" label="가게 주소" value={form.address} onChange={set('address')} placeholder="도로명 주소" error={show('address')} />
-            <Button type="button" variant="outline" disabled title="주소 검색 API 연동 예정">
+            <TextField className="grow" label="가게 주소" value={form.address} onChange={set('address')} placeholder="주소 검색으로 도로명 주소를 골라 주세요" error={show('address')} />
+            <Button type="button" variant="outline" onClick={() => setSearchingAddress(true)}>
               주소 검색
             </Button>
           </div>
+          <TextField label="상세 주소 (선택)" value={form.addressDetail} maxLength={50} onChange={set('addressDetail')} placeholder="예) 2층, 101호" />
+          {searchingAddress && (
+            <AddressSearchModal
+              onSelect={(road) => {
+                setForm({ ...form, address: road })
+                setSearchingAddress(false)
+              }}
+              onClose={() => setSearchingAddress(false)}
+            />
+          )}
           <div className="field">
             <span>대표 이미지</span>
             <ImagePicker label="대표 이미지" value={image} onChange={setImage} placeholder="＋ 대표 이미지" height={96} />

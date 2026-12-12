@@ -16,7 +16,6 @@ export const MOCK_STORE_DETAIL: StoreDetail = {
   status: 'OPEN',
   logoUrl: null,
   description: '매일 아침 직접 만든 떡과 어묵으로 끓이는 동네 분식집이에요. 원산지: 쌀(국산), 어묵(국산)',
-  takeoutDiscount: 1000,
 }
 
 export const STORE_CATEGORIES = [

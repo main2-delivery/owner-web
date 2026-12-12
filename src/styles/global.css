@@ -91,6 +91,15 @@ h1, h2, h3, p { margin: 0; }
 .topbar { height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--border); }
 .topbar-left, .topbar-right { display: flex; align-items: center; gap: 16px; font-size: 14px; }
 .topbar-center { font-size: 13px; color: var(--text-muted); }
+/* 주문 알림 설정 (DUDU-96) */
+.alert-controls { display: flex; align-items: center; gap: 8px; }
+.alert-toggle { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.alert-toggle.on { color: var(--primary); border-color: var(--primary); }
+.alert-toggle.off { color: var(--text-muted); }
+.alert-volume { width: 80px; accent-color: var(--primary); }
+.alert-new { background: var(--primary); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; text-decoration: none; }
+.popup-customer { font-size: 16px; color: var(--text-muted); }
+.popup-customer strong { color: var(--text); }
 .logo { color: var(--primary); font-weight: 900; font-size: 22px; }
 .open-chip { border: none; border-radius: 999px; padding: 4px 14px; font-size: 12px; font-weight: 700; }
 .open-chip.on { background: #e3f7ec; color: #1f9d55; }
@@ -160,7 +169,32 @@ h1, h2, h3, p { margin: 0; }
 .popup-items li span:last-child { text-align: right; }
 .popup-total { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
 .popup-total strong:last-child { font-size: 24px; }
-.popup-minutes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+/* 조리 예상 시간 슬라이더 (DUDU-86) — 새 주문 팝업·주문 상세 접수 */
+.cook-slider { display: flex; flex-direction: column; gap: 6px; }
+.cook-slider-head { display: flex; justify-content: space-between; align-items: baseline; }
+.cook-slider-label { font-size: 14px; color: var(--text-muted); }
+.cook-slider-value { font-size: 24px; color: var(--primary); }
+.cook-slider-track { position: relative; height: 28px; display: flex; align-items: center; }
+.cook-slider input[type='range'] {
+  --fill: 0%;
+  -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 4px; margin: 0; cursor: pointer;
+  background: linear-gradient(to right, var(--primary) var(--fill), var(--border-strong) var(--fill));
+}
+.cook-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff;
+  border: 3px solid var(--primary); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); cursor: grab;
+}
+.cook-slider input[type='range']::-moz-range-thumb {
+  width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid var(--primary); cursor: grab;
+}
+.cook-slider input[type='range']:active::-webkit-slider-thumb { cursor: grabbing; }
+.cook-slider input[type='range']:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+.cook-slider input[type='range']:disabled { cursor: default; opacity: 0.5; }
+.cook-slider-recommend { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--blue); pointer-events: none; }
+.cook-slider-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
+.cook-slider-compact { gap: 0; }
+.cook-slider-compact .cook-slider-value { font-size: 18px; }
+.order-actions .cook-slider { flex: 1.6; min-width: 0; justify-content: center; }
 .popup-footer { display: flex; justify-content: space-between; }
 
 /* 거절 사유 */
@@ -268,8 +302,15 @@ h1, h2, h3, p { margin: 0; }
 .form-grid { display: grid; gap: 16px 20px; }
 .form-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form-grid .span-all { grid-column: 1 / -1; }
 .address-row { display: flex; gap: 12px; align-items: flex-start; }
 .address-row .btn { margin-top: 30px; height: 54px; }
+.address-search-form { display: flex; gap: 8px; }
+.address-search-form .btn { flex-shrink: 0; height: 48px; }
+.address-results { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.address-results li + li { border-top: 1px solid var(--border); }
+.address-results button { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 14px; border: none; background: none; text-align: left; font-size: 15px; cursor: pointer; }
+.address-results button:hover { background: var(--notice); }
 .search { display: flex; align-items: center; gap: 8px; width: 260px; height: 52px; padding: 0 16px; background: #fff; border: 1px solid var(--border); border-radius: 14px; color: var(--text-muted); }
 .search input { border: none; outline: none; flex: 1; min-width: 0; font-size: 16px; background: none; color: var(--text); }
 .search:focus-within { border-color: var(--primary); }
@@ -350,10 +391,8 @@ h1, h2, h3, p { margin: 0; }
 .inline-form .input, .inline-form .btn { height: 48px; }
 
 /* ---------- OWN-15·16 메뉴 ---------- */
-.category-list { padding: 16px 12px; gap: 4px; }
-.category-list > .muted { padding: 0 12px 6px; font-size: 15px; }
-.category-list button { display: flex; justify-content: space-between; border: none; background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 16px; color: var(--text); text-align: left; }
-.category-list button.active { background: var(--primary-weak); color: var(--primary); font-weight: 700; }
+.menu-count { padding: 0 4px; font-size: 15px; }
+.menu-count b { color: var(--primary); }
 .menu-list th:nth-child(n + 3), .menu-list td:nth-child(n + 3) { width: 76px; }
 .menu-list th:nth-child(2), .menu-list td:nth-child(2) { width: 110px; }
 .menu-cell { display: flex; align-items: center; gap: 12px; }
@@ -620,6 +659,13 @@ body { background: #f4efec; font-size: 14px; }
 .minute-btn:hover:not(:disabled) { border-color: var(--primary-btn); color: var(--primary); }
 .minute-btn.recommended { border: 2px solid var(--primary-btn); background: var(--primary-weak); color: var(--primary); }
 .minute-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--primary-btn); color: #fff; font-size: 10px; padding: 1px 7px; border-radius: 8px; }
+
+/* 펼친 카드 안 조리 시간 슬라이더 + 접수 버튼 */
+.minute-row { display: flex; align-items: center; gap: 12px; max-width: 640px; }
+.minute-row .cook-slider { flex: 1; min-width: 0; }
+.minute-row .act { width: 110px; min-height: 48px; }
+/* 상단 바 알림 설정이 얇은 바에 맞게 */
+.topbar .alert-controls { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 
 /* 화면이 좁으면 (태블릿) */
 @media (max-width: 1100px) {

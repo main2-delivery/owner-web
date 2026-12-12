@@ -17,9 +17,24 @@ export function useStoreInfo() {
   return {
     source,
     store,
-    // 서버에 없는 값(소개·포장 할인)은 화면에만 남긴다
-    save: async (next: StoreDetail) => {
-      if (source !== 'api') return setStore(next)
+    // 서버에 없는 값(가게 소개)은 화면에만 남긴다
+    // 이름·카테고리·주소가 바뀌었으면 기본 정보 수정(PATCH)을 먼저 보낸다. 주소를 못 찾으면 여기서 멈춰서 나머지도 저장하지 않는다
+    // 저장된 가게(서버 값)를 돌려줘서 화면이 입력칸을 서버 값으로 다시 채우게 한다
+    save: async (next: StoreDetail): Promise<StoreDetail> => {
+      if (source !== 'api') {
+        setStore(next)
+        return next
+      }
+      const basicChanged =
+        next.name !== store.name || next.categoryId !== store.categoryId || next.address !== store.address
+      let basic: Partial<StoreDetail> = {}
+      if (basicChanged && next.categoryId != null) {
+        basic = await storeApi.updateBasicInfo(next.storeId, {
+          name: next.name,
+          categoryId: next.categoryId,
+          address: next.address,
+        })
+      }
       const saved = await storeApi.updateStore(next.storeId, {
         phone: next.phone ?? '',
         openTime: next.openTime,
@@ -30,7 +45,9 @@ export function useStoreInfo() {
         // 서버가 꺼져 있을 때 생긴 blob: 미리보기 주소는 서버에 보내지 않는다
         logoUrl: next.logoUrl?.startsWith('blob:') ? store.logoUrl : next.logoUrl,
       })
-      setStore({ ...next, ...saved })
+      const merged = { ...next, ...basic, ...saved }
+      setStore(merged)
+      return merged
     },
   }
 }
@@ -52,8 +69,8 @@ export function useStoreApplication() {
     application: useMockStore(application),
     // 입점 신청 (POST /owner/stores, DUDU-17). 서버는 신청 즉시 가게를 만든다(관리자 승인 단계 전이라 바로 승인으로 취급)
     // 가게가 아직 없는 새 점주도 반드시 서버로 보낸다. 서버에 아예 연결되지 않을 때만 화면 안에서 신청 완료로 보여 준다
-    // 신청 API 에 없는 최소 주문 금액·대표 이미지는 만든 뒤 가게 수정으로 저장한다
-    apply: async (req: StoreCreateRequest, extra: { minOrderAmount: number | null; logoUrl: string | null }) => {
+    // 최소 주문 금액·배달팁은 신청 한 번에 저장된다. 대표 이미지만 가게 ID가 있어야 해서 만든 뒤 가게 수정으로 저장한다
+    apply: async (req: StoreCreateRequest, extra: { logoUrl: string | null }) => {
       let storeId: number | null = null
       try {
         storeId = (await storeApi.apply(req)).storeId
@@ -62,13 +79,13 @@ export function useStoreApplication() {
       }
       if (storeId != null) {
         const logoUrl = extra.logoUrl?.startsWith('blob:') ? null : extra.logoUrl
-        if (extra.minOrderAmount != null || logoUrl) {
+        if (logoUrl) {
           const created = await storeApi.getStore(storeId)
           await storeApi.updateStore(storeId, {
             phone: created.phone ?? req.phone,
             openTime: created.openTime,
             closeTime: created.closeTime,
-            minOrderAmount: extra.minOrderAmount ?? created.minOrderAmount,
+            minOrderAmount: created.minOrderAmount,
             deliveryFee: created.deliveryFee,
             deliveryRadiusM: created.deliveryRadiusM,
             logoUrl: logoUrl ?? created.logoUrl,

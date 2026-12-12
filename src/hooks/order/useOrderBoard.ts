@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Order } from '../../types/order'
 import type { OrderStatus } from '../../types/common'
 import { ORDER_TABS, type OrderTab } from '../../constants/order'
@@ -13,9 +13,8 @@ import { nowHHmm, toYmd } from '../../utils/format'
 const ACTIVE: OrderStatus[] = ['PENDING', 'ACCEPTED', 'COOKING', 'COOKED']
 const isActive = (o: Order) => ACTIVE.includes(o.status)
 
-// 접수 때 고른 예상 조리 시간 (서버에 저장하지 않아 화면에서 기억한다)
-const cookMinutesById = new Map<number, number>()
-const mapOrder = (res: OwnerOrderResponse) => toOrder(res, cookMinutesById.get(res.orderId))
+// 접수 때 고른 조리 예상 시간은 서버가 주문에 저장해 내려준다 → 새로고침해도 유지 (DUDU-86, 예전엔 화면 메모리에만 있었음)
+const mapOrder = (res: OwnerOrderResponse) => toOrder(res)
 
 // 오늘 거절·취소된 주문 (거절 탭)
 async function loadTodayClosed(storeId: number) {
@@ -30,7 +29,8 @@ async function loadTodayClosed(storeId: number) {
 }
 
 // 주문판 상태 관리. owner-server 진행 중 주문 + 접수·거절·조리 완료 API (서버가 꺼져 있으면 목업)
-export function useOrderBoard() {
+// 모든 화면에서 새 주문 알림을 받으려고 공통 레이아웃(OwnerLayout)이 한 번만 부르고, 화면들은 useOrderBoard() 로 같이 쓴다 (DUDU-96)
+export function useOrderBoardState() {
   const { source, store } = useCurrentStore()
   const [orders, setOrders] = useState<Order[]>([])
   const [tab, setTab] = useState<OrderTab>('NEW')
@@ -86,7 +86,6 @@ export function useOrderBoard() {
       onNewOrder: (order) => upsert(mapOrder(order)),
       // 상태만 오므로, 접수 시각·사유 등을 맞추려고 주문 상세를 한 번 다시 읽는다
       onOrderStatus: (event) => {
-        if (event.cookingMinutes != null) cookMinutesById.set(event.orderId, event.cookingMinutes)
         void orderApi
           .getDetail(event.orderId)
           .then((detail) => upsert(mapOrder(detail)))
@@ -133,7 +132,6 @@ export function useOrderBoard() {
         return updateLocal(id, (o) => ({ status: 'ACCEPTED', cookMinutes, history: { ...o.history, acceptedAt: nowHHmm() } }))
       }
       await orderApi.accept(id, cookMinutes)
-      cookMinutesById.set(id, cookMinutes)
       await refresh()
     },
     reject: async (id: number, reason: string) => {
@@ -170,4 +168,15 @@ export function useOrderBoard() {
     actions,
     follow,
   }
+}
+
+export type OrderBoard = ReturnType<typeof useOrderBoardState>
+
+// 공통 레이아웃이 넣어 주는 주문판 상태 (SSE 구독은 레이아웃에서 한 번만)
+export const OrderBoardContext = createContext<OrderBoard | null>(null)
+
+export function useOrderBoard() {
+  const board = useContext(OrderBoardContext)
+  if (!board) throw new Error('useOrderBoard 는 OwnerLayout 안에서만 쓸 수 있어요')
+  return board
 }

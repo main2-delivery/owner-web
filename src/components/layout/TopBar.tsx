@@ -1,4 +1,5 @@
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
+import AlertControls from './AlertControls'
 
 interface Props {
   isOpen: boolean
@@ -22,6 +23,8 @@ export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
         {isOpen ? '영업중' : '준비중'}
       </button>
       <div className="topbar-right">
+        {/* 알림음 켜기·끄기, 볼륨, 다른 화면에서 새 주문 바로가기 (DUDU-96) */}
+        <AlertControls />
         <span className="top-pill" title={source === 'mock' ? 'owner-server 에 연결하지 못해 목업 가게를 보여 주고 있어요' : undefined}>
           {source === 'loading' ? '…' : store.name}
           {source === 'mock' && <span className="muted"> · 목업</span>}

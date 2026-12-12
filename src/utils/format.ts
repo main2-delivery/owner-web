@@ -18,7 +18,7 @@ export const formatKoreanDate = (ymd: string) => {
 
 // 1.8 → "1.8kg", 120 → "120장"
 export const formatQty = (value: number, unit: string) =>
-  `${Number.isInteger(value) ? value : value.toFixed(value < 1 ? 2 : 1).replace(/0$/, '')}${unit}`
+  `${Number.isInteger(value) ? value.toLocaleString() : value.toFixed(value < 1 ? 2 : 1).replace(/0$/, '')}${unit}`
 
 // 0.5 단위 별점은 반올림해서 별 5개로 보여 준다. 별점이 없으면 빈 별
 export const stars = (rating: number | null) => {

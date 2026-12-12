@@ -9,8 +9,8 @@ const hhmm = (iso: string | null) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-// owner-server 주문서 → 주문판 화면 Order. cookMinutes 는 서버가 저장하지 않아 접수할 때 고른 값을 넘겨받는다
-export function toOrder(res: OwnerOrderResponse, cookMinutes?: number): Order {
+// owner-server 주문서 → 주문판 화면 Order. 조리 예상 시간은 서버에 저장된 값 (DUDU-86)
+export function toOrder(res: OwnerOrderResponse): Order {
   const ordered = new Date(res.orderedAt)
   const ymd = `${ordered.getFullYear()}${String(ordered.getMonth() + 1).padStart(2, '0')}${String(ordered.getDate()).padStart(2, '0')}`
   return {
@@ -18,6 +18,7 @@ export function toOrder(res: OwnerOrderResponse, cookMinutes?: number): Order {
     orderNo: `${ymd}-${res.orderId}`,
     displayNo: res.orderId,
     status: res.status,
+    customerName: res.customerName ?? undefined,
     paymentMethod: PAYMENT_LABEL[res.paymentMethod] ?? res.paymentMethod,
     items: res.items.map((i) => ({ name: i.menuName, quantity: i.quantity, price: i.unitPrice * i.quantity })),
     menuTotal: res.menuAmount,
@@ -32,7 +33,7 @@ export function toOrder(res: OwnerOrderResponse, cookMinutes?: number): Order {
       pickedUpAt: hhmm(res.completedAt),
     },
     elapsedMinutes: Math.max(0, Math.floor((Date.now() - ordered.getTime()) / 60_000)),
-    cookMinutes,
+    cookMinutes: res.cookingMinutes ?? undefined,
     rejectReason: res.cancelReason ?? undefined,
   }
 }
