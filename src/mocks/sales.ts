@@ -4,7 +4,11 @@ import type { OrderHistoryItem, TodaySummary } from '../types/sales'
 export const MOCK_TODAY_SUMMARY: TodaySummary = {
   date: '2026-11-26',
   orderCount: 27,
+  deliveredCount: 21,
   salesAmount: 412500,
+  inProgressCount: 5,
+  inProgressAmount: 96000,
+  settlement: { commissionFee: 28050, paymentFee: 12375, vat: 4043, ownerDiscount: 0, expectedPayout: 368032 },
   canceledCount: 0,
   rejectedCount: 1,
   yesterdayOrderCount: 23,
