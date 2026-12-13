@@ -20,6 +20,7 @@ export interface Order {
   orderNo: string // 20261125-253
   displayNo: number // #253
   status: OrderStatus
+  customerName?: string // 주문자 표시명 (새 주문 알림·주문 상세)
   paymentMethod: string
   items: OrderItem[]
   menuTotal: number

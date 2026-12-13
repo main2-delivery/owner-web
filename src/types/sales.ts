@@ -1,27 +1,58 @@
 import type { OrderStatus } from './common'
 
-// 오늘 요약·주문 내역 (DUDU-31, 백엔드 미구현)
-export interface TodaySummary {
-  date: string
-  salesAmount: number
-  salesDiff: number // 어제 같은 시각 대비
-  orderCount: number
-  orderCountYesterday: number
-  avgCookMinutes: number
-  targetCookMinutes: number
-  rejectedCount: number
-  rejectedNote: string
-  hourly: { hour: number; count: number }[]
-  popularMenus: { name: string; count: number; amount: number }[]
+// owner-server 오늘 요약 GET /owner/stores/{storeId}/orders/summary/today (DUDU-31)
+// 매출은 배달 완료 주문의 메뉴 금액 (DUDU-87), "오늘"은 주문 시각 기준, 어제 값은 어제 같은 시각까지
+export interface SettlementEstimate {
+  commissionFee: number // 중개수수료 6.8%
+  paymentFee: number // 결제수수료 3.0%
+  vat: number // 두 수수료의 부가세 10%
+  ownerDiscount: number // 점주 부담 할인 (지금은 0)
+  expectedPayout: number // 예상 입금액
 }
 
-export interface OrderHistoryRow {
-  orderNo: string
-  orderedAt: string // HH:mm
-  menuSummary: string
-  totalPrice: number
-  paymentMethod: string
+export interface TodaySummary {
+  date: string // 2026-11-29
+  orderCount: number // 결제 대기·결제 만료 제외
+  deliveredCount: number // 배달 완료 = 매출로 잡힌 주문 수
+  salesAmount: number // 배달 완료 주문의 메뉴 금액 합계
+  inProgressCount: number // 진행 중 (아직 매출 아님)
+  inProgressAmount: number
+  settlement: SettlementEstimate
+  canceledCount: number
+  rejectedCount: number
+  yesterdayOrderCount: number
+  yesterdaySalesAmount: number
+  avgCookMinutes: number | null // 오늘 조리 완료 주문이 없으면 null
+  hourly: { hour: number; count: number }[] // 주문이 있는 시간만
+  popularMenus: { name: string; count: number; amount: number }[] // 최대 5개
+}
+
+// owner-server 주문 내역 GET /owner/stores/{storeId}/orders 의 한 줄
+export interface OrderHistoryItem {
+  orderId: number
   status: OrderStatus
+  orderedAt: string // ISO
+  totalPrice: number
+  menuSummary: string // "생 대구탕 외 2개"
+  itemCount: number
+  paymentMethod: string // CARD …
+}
+
+// 페이지 응답 (고객 서버 OrderListResponse 와 같은 모양)
+export interface OrderHistoryPage {
+  orders: OrderHistoryItem[]
+  page: number
+  size: number
+  totalElements: number
+  hasNext: boolean
+}
+
+export interface OrderHistoryQuery {
+  from: string // yyyy-MM-dd
+  to: string
+  status?: OrderStatus
+  page: number
+  size: number
 }
 
 export type HistoryPeriod = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'MONTH'

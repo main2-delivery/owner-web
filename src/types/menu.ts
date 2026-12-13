@@ -10,7 +10,6 @@ export interface Menu {
   hidden: boolean
   representative: boolean
   // 아래는 백엔드에 아직 없는 화면 전용 값
-  category?: string
   dailyLimit?: DailyLimit | null // 오늘 한정 수량 (DUDU-64)
 }
 

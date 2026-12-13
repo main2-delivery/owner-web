@@ -14,7 +14,7 @@ import { formatWon } from '../../utils/format'
 // OWN-15: 메뉴 목록. 대표·품절·숨김은 바로 저장되고 고객 앱에 반영된다 (DUDU-15, 27)
 export default function MenuListPage() {
   const navigate = useNavigate()
-  const { menus, categories, loading, toggle, copy, find, setDailyLimit } = useMenus()
+  const { menus, loading, toggle, copy, find, setDailyLimit } = useMenus()
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
   const flip = (menuId: number, flag: MenuFlag) =>
@@ -23,14 +23,11 @@ export default function MenuListPage() {
     copy(menuId)
       .then(() => setToast(`'${name}' 메뉴를 복사했어요`))
       .catch((e) => setToast(apiErrorMessage(e, '복사하지 못했어요')))
-  const [category, setCategory] = useState<string | null>(null)
   const [keyword, setKeyword] = useState('')
   const [limitMenuId, setLimitMenuId] = useState<number | null>(null)
   const limitMenu = limitMenuId != null ? find(limitMenuId) : undefined
 
-  const visible = menus.filter(
-    (m) => (category == null || m.category === category) && m.name.includes(keyword.trim()),
-  )
+  const visible = menus.filter((m) => m.name.includes(keyword.trim()))
 
   return (
     <div className="page">
@@ -45,16 +42,14 @@ export default function MenuListPage() {
         <Button onClick={() => navigate('/menus/new')}>＋ 메뉴 등록</Button>
       </PageHeader>
       <div className="row grow-y">
-        <nav className="card w-220 category-list" aria-label="카테고리">
-          <span className="muted strong">카테고리</span>
-          {[null, ...categories].map((c) => (
-            <button key={c ?? 'all'} type="button" className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>
-              <span>{c ?? '전체'}</span>
-              <span className="muted">{c ? menus.filter((m) => m.category === c).length : menus.length}</span>
-            </button>
-          ))}
-        </nav>
         <section className="card grow table-card">
+          {/* 메뉴 개수: 전체, 검색 중이면 찾은 개수도 */}
+          {!loading && (
+            <p className="menu-count">
+              전체 메뉴 <b>{menus.length}</b>개
+              {keyword.trim() && <span className="muted"> · 검색 결과 {visible.length}개</span>}
+            </p>
+          )}
           <table className="table menu-list">
             <thead>
               <tr>

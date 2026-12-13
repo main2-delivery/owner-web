@@ -1,4 +1,4 @@
-import type { BusinessHour, Holiday, StoreDetail } from '../types/store'
+import type { BusinessHour, StoreClosure, StoreDetail } from '../types/store'
 
 export const MOCK_STORE_DETAIL: StoreDetail = {
   storeId: 1,
@@ -16,7 +16,6 @@ export const MOCK_STORE_DETAIL: StoreDetail = {
   status: 'OPEN',
   logoUrl: null,
   description: '매일 아침 직접 만든 떡과 어묵으로 끓이는 동네 분식집이에요. 원산지: 쌀(국산), 어묵(국산)',
-  takeoutDiscount: 1000,
 }
 
 export const STORE_CATEGORIES = [
@@ -46,4 +45,6 @@ export const MOCK_BUSINESS_HOURS: BusinessHour[] = [
   { day: 'SUN', open: '', close: '', closed: true },
 ]
 
-export const MOCK_HOLIDAYS: Holiday[] = [{ id: 1, date: '12.25(목)', memo: '크리스마스' }]
+export const MOCK_CLOSURES: StoreClosure[] = [
+  { closureId: 1, startAt: '2026-12-25T00:00:00', endAt: '2026-12-25T23:59:00', reason: '크리스마스', active: false },
+]

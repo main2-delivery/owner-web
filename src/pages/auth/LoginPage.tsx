@@ -1,25 +1,48 @@
-import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import Button from '../../components/common/Button'
-import { MOCK_STORE } from '../../mocks/orders'
+import TextField from '../../components/common/TextField'
+import { checkLogin, login, useAuth } from '../../hooks/auth/useAuth'
+import { serverFieldErrors } from '../../utils/authForm'
 
-// OWN-01: 로그인. 백엔드 연동 전이라 입력만 확인하고 주문판으로 이동한다
+// OWN-01: 로그인 (DUDU-74). 성공하면 서버가 HttpOnly 쿠키로 토큰을 내려 주고, 보던 화면(없으면 주문판)으로 간다
 export default function LoginPage() {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const location = useLocation()
+  const { status } = useAuth()
+  const from = (location.state as { from?: string; signedUp?: boolean } | null)?.from ?? '/orders'
+  const signedUp = (location.state as { signedUp?: boolean } | null)?.signedUp ?? false
+
+  const [loginId, setLoginId] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  const filled = email.trim() !== '' && password !== ''
+  // 쿠키가 살아 있으면 바로 주문판으로
+  useEffect(() => {
+    if (status === 'checking') void checkLogin()
+  }, [status])
 
-  const submit = (e: FormEvent) => {
+  const filled = loginId.trim() !== '' && password !== ''
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!filled) {
-      setError(true)
-      return
+    if (!filled || submitting) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      await login({ loginId: loginId.trim(), password })
+      navigate(from, { replace: true })
+    } catch (err) {
+      const errors = serverFieldErrors(err)
+      // 서버는 아이디·비밀번호 중 무엇이 틀렸는지 알려 주지 않는다 (AUTH_LOGIN_FAILED 하나)
+      setError(errors._form ?? '아이디 또는 비밀번호를 확인해 주세요')
+    } finally {
+      setSubmitting(false)
     }
-    navigate('/orders')
   }
+
+  if (status === 'in') return <Navigate to={from} replace />
 
   return (
     <div className="login">
@@ -31,38 +54,38 @@ export default function LoginPage() {
         <h1>띱 사장님</h1>
         <p className="muted">주문 접수를 시작하려면 로그인해 주세요</p>
 
-        <label className="field">
-          <span>이메일</span>
-          <input
-            className="input"
-            type="email"
-            placeholder="example@ddip.test"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>비밀번호</span>
-          <input
-            className={`input ${error ? 'input-error' : ''}`}
-            type="password"
-            placeholder="비밀번호를 입력하세요"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value)
-              setError(false)
-            }}
-          />
-        </label>
-        {error && <p className="error-text">이메일 또는 비밀번호를 확인해 주세요</p>}
+        {signedUp && <p className="notice">가입이 끝났어요. 만든 아이디로 로그인해 주세요</p>}
 
-        <Button block type="submit" variant={filled ? 'primary' : 'secondary'}>
-          로그인
+        <TextField
+          label="아이디"
+          placeholder="아이디를 입력하세요"
+          autoComplete="username"
+          value={loginId}
+          onChange={(e) => {
+            setLoginId(e.target.value)
+            setError(null)
+          }}
+        />
+        <TextField
+          label="비밀번호"
+          type="password"
+          placeholder="비밀번호를 입력하세요"
+          autoComplete="current-password"
+          value={password}
+          error={error ?? undefined}
+          onChange={(e) => {
+            setPassword(e.target.value)
+            setError(null)
+          }}
+        />
+
+        <Button block type="submit" variant={filled ? 'primary' : 'secondary'} disabled={submitting}>
+          {submitting ? '로그인 중…' : '로그인'}
         </Button>
+        <p className="login-switch muted">
+          아직 계정이 없나요? <Link to="/signup">회원가입</Link>
+        </p>
       </form>
-      <p className="login-foot muted">
-        {MOCK_STORE.name} · {MOCK_STORE.address}
-      </p>
     </div>
   )
 }
