@@ -37,13 +37,24 @@ export default function TodaySummaryPage() {
   const canceled = S.rejectedCount + S.canceledCount
   return (
     <div className="page">
-      <PageHeader title="오늘 요약" description={`${formatKoreanDate(S.date)} 기준 · 매출은 접수한 주문 기준`}>
+      <PageHeader title="오늘 요약" description={`${formatKoreanDate(S.date)} 기준 · 매출은 배달 완료 주문의 메뉴 금액 (주문 시각 기준)`}>
         <SegmentTabs items={SALES_TABS} />
       </PageHeader>
       {error && <p className="muted">최신 요약을 불러오지 못해 마지막 값을 보여 주고 있어요</p>}
-      <div className="kpis">
+      {/* 숫자 카드가 5개라 이 화면만 5칸 */}
+      <div className="kpis" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
         <Kpi label="오늘 매출" value={formatWon(S.salesAmount)} note={`어제 같은 시각보다 ${salesDiff >= 0 ? '+' : ''}${formatWon(salesDiff)}`} tone={salesDiff >= 0 ? 'good' : 'bad'} />
-        <Kpi label="주문 수" value={`${S.orderCount}건`} note={`어제 같은 시각 ${S.yesterdayOrderCount}건`} />
+        {/* DUDU-87: 매출에서 중개·결제 수수료와 부가세를 뺀 예상 금액. 배달팁은 고객 부담이라 여기 없음 */}
+        <Kpi
+          label="예상 입금액"
+          value={formatWon(S.settlement.expectedPayout)}
+          note={`수수료·부가세 ${formatWon(S.salesAmount - S.settlement.expectedPayout)} 차감`}
+        />
+        <Kpi
+          label="주문 수"
+          value={`${S.orderCount}건`}
+          note={`진행 중 ${S.inProgressCount}건 · ${formatWon(S.inProgressAmount)} / 어제 ${S.yesterdayOrderCount}건`}
+        />
         <Kpi
           label="평균 조리 시간"
           value={S.avgCookMinutes == null ? '-' : `${S.avgCookMinutes}분`}
