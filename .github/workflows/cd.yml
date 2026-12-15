@@ -1,0 +1,58 @@
+name: CD
+
+# main에서 CI가 성공하면 배포. Actions 탭에서 수동 실행도 가능
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # GitHub OIDC 토큰 → AWS 임시 권한 (AWS 키를 저장하지 않음)
+  contents: read
+
+# 배포가 겹치지 않게 하나씩
+concurrency:
+  group: cd-owner-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # 포크 PR의 CI가 이름만 main인 브랜치로 배포를 일으키지 못하게: 이 레포의 push만
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }} # CI가 검사한 그 커밋
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-northeast-2
+
+      # assets/ 는 파일 이름에 해시가 붙어 내용이 바뀌면 이름도 바뀜 → 1년 캐시
+      # 나머지(index.html 등)는 매번 새로 확인 → 배포 직후 새 화면이 보임
+      - name: S3 업로드
+        env:
+          BUCKET: ${{ vars.WEB_BUCKET }}
+        run: |
+          aws s3 sync dist/assets "s3://${BUCKET}/assets" --delete \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist "s3://${BUCKET}" --delete --exclude "assets/*" \
+            --cache-control "no-cache"
+
+      - name: CloudFront 캐시 비우기
+        run: aws cloudfront create-invalidation --distribution-id "${{ vars.WEB_DISTRIBUTION_ID }}" --paths "/*"
