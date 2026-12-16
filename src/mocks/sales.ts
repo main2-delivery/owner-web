@@ -1,4 +1,4 @@
-import type { OrderHistoryItem, TodaySummary } from '../types/sales'
+import type { OrderHistoryItem, SalesHour, SalesMenu, SalesReport, SalesUnit, TodaySummary } from '../types/sales'
 
 // 서버가 꺼져 있거나 내 가게가 없을 때 보여 주는 목업 (모양은 owner-server 응답과 같다)
 export const MOCK_TODAY_SUMMARY: TodaySummary = {
@@ -39,3 +39,50 @@ export const MOCK_ORDER_HISTORY: OrderHistoryItem[] = [
   { orderId: 122, orderedAt: '2026-11-26T13:05:00', menuSummary: '모둠튀김 외 1개', totalPrice: 15000, paymentMethod: 'CARD', status: 'REJECTED', itemCount: 2 },
   { orderId: 121, orderedAt: '2026-11-26T12:52:00', menuSummary: '로제 떡볶이', totalPrice: 9500, paymentMethod: 'CARD', status: 'DELIVERED', itemCount: 1 },
 ]
+
+// 매출 리포트 목업 (DUDU-94). 단위별로 칸 수만 다르게 만든다
+export function mockSalesReport(unit: SalesUnit, from: string, to: string): SalesReport {
+  const size = unit === 'day' ? 14 : unit === 'week' ? 8 : 3
+  const step = unit === 'day' ? 1 : unit === 'week' ? 7 : 30
+  const end = new Date(to)
+  const ymd = (d: Date) => d.toISOString().slice(0, 10)
+  const rows = Array.from({ length: size }, (_, i) => {
+    const start = new Date(end)
+    start.setDate(end.getDate() - step * (size - i) + 1)
+    const last = new Date(start)
+    last.setDate(start.getDate() + step - 1)
+    const orderCount = (unit === 'day' ? 18 : unit === 'week' ? 130 : 560) + ((i * 7) % 11) * (unit === 'day' ? 1 : 6)
+    const salesAmount = orderCount * (19500 + ((i * 3) % 5) * 400)
+    return { periodStart: ymd(start), periodEnd: ymd(last), orderCount, salesAmount, averageOrderAmount: Math.round(salesAmount / orderCount) }
+  })
+  const totalOrderCount = rows.reduce((sum, r) => sum + r.orderCount, 0)
+  const totalSalesAmount = rows.reduce((sum, r) => sum + r.salesAmount, 0)
+  const commissionFee = Math.round(totalSalesAmount * 0.068)
+  const paymentFee = Math.round(totalSalesAmount * 0.03)
+  const vat = Math.round((commissionFee + paymentFee) * 0.1)
+  return {
+    unit,
+    from,
+    to,
+    totalOrderCount,
+    totalSalesAmount,
+    averageOrderAmount: Math.round(totalSalesAmount / totalOrderCount),
+    settlement: { commissionFee, paymentFee, vat, ownerDiscount: 0, expectedPayout: totalSalesAmount - commissionFee - paymentFee - vat },
+    rows,
+  }
+}
+
+export const MOCK_SALES_MENUS: SalesMenu[] = [
+  { rank: 1, name: '떡볶이', quantity: 214, salesAmount: 1070000 },
+  { rank: 2, name: '로제 떡볶이', quantity: 187, salesAmount: 1215500 },
+  { rank: 3, name: '모둠튀김', quantity: 141, salesAmount: 705000 },
+  { rank: 4, name: '참치김밥', quantity: 120, salesAmount: 480000 },
+  { rank: 5, name: '모둠순대', quantity: 96, salesAmount: 432000 },
+]
+
+const MOCK_HOUR_COUNTS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 28, 64, 41, 17, 9, 12, 38, 71, 55, 30, 12, 3, 0]
+export const MOCK_SALES_HOURS: SalesHour[] = MOCK_HOUR_COUNTS.map((orderCount, hour) => ({
+  hour,
+  orderCount,
+  salesAmount: orderCount * 20500,
+}))

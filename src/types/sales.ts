@@ -56,3 +56,41 @@ export interface OrderHistoryQuery {
 }
 
 export type HistoryPeriod = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'MONTH'
+
+// owner-server 매출 리포트 (DUDU-94). 기준은 오늘 요약과 같다
+export type SalesUnit = 'day' | 'week' | 'month'
+
+export interface SalesPeriodRow {
+  periodStart: string // yyyy-MM-dd (주 = 월요일, 월 = 1일. 조회 시작일보다 앞이면 조회 시작일)
+  periodEnd: string
+  orderCount: number
+  salesAmount: number
+  averageOrderAmount: number // 객단가
+}
+
+// GET /owner/stores/{storeId}/sales?unit=&from=&to=
+export interface SalesReport {
+  unit: SalesUnit
+  from: string
+  to: string
+  totalOrderCount: number
+  totalSalesAmount: number
+  averageOrderAmount: number
+  settlement: SettlementEstimate
+  rows: SalesPeriodRow[]
+}
+
+// GET /owner/stores/{storeId}/sales/menus?from=&to=&limit=
+export interface SalesMenu {
+  rank: number
+  name: string
+  quantity: number
+  salesAmount: number
+}
+
+// GET /owner/stores/{storeId}/sales/hours?from=&to= (0~23시 24칸)
+export interface SalesHour {
+  hour: number
+  orderCount: number
+  salesAmount: number
+}
