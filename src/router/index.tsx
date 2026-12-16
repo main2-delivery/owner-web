@@ -10,6 +10,7 @@ import ReviewListPage from '../pages/review/ReviewListPage'
 import ReviewReplyPage from '../pages/review/ReviewReplyPage'
 import TodaySummaryPage from '../pages/sales/TodaySummaryPage'
 import OrderHistoryPage from '../pages/sales/OrderHistoryPage'
+import SalesReportPage from '../pages/sales/SalesReportPage'
 import InventoryPage from '../pages/inventory/InventoryPage'
 import StocktakePage from '../pages/inventory/StocktakePage'
 import PurchaseSuggestionPage from '../pages/inventory/PurchaseSuggestionPage'
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
           { path: '/reviews/:reviewId', element: <ReviewReplyPage /> },
           { path: '/sales', element: <TodaySummaryPage /> },
           { path: '/sales/orders', element: <OrderHistoryPage /> },
+          { path: '/sales/report', element: <SalesReportPage /> },
           { path: '/inventory', element: <InventoryPage /> },
           { path: '/inventory/stocktake', element: <StocktakePage /> },
           { path: '/inventory/purchase', element: <PurchaseSuggestionPage /> },
