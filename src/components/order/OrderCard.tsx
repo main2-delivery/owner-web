@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { STATUS_LABEL, COOK_MINUTES, toCookMinutesStep } from '../../constants/order'
 import CookMinutesSlider from './CookMinutesSlider'
 import { formatWon } from '../../utils/format'
+import { printTicket } from '../../utils/printTicket'
+import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 
 interface Props {
   order: Order
@@ -25,6 +27,9 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
   const recommended = recommendation ? toCookMinutesStep(recommendation.minutes) : undefined
   const [picked, setPicked] = useState<number | null>(null)
   const minutes = picked ?? recommended ?? COOK_MINUTES.default
+  // 주문표 인쇄 (DUDU-97): 거절·취소된 주문은 주방에 보낼 일이 없어 버튼을 숨긴다
+  const { store } = useCurrentStore()
+  const printable = order.status !== 'REJECTED' && order.status !== 'CANCELED'
 
   return (
     <article className={`order-card${pending ? ' is-new' : ''}${expanded ? ' is-open' : ''}`}>
@@ -128,6 +133,13 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
               <dd>{formatWon(order.totalPrice)}</dd>
             </div>
           </dl>
+          {printable && (
+            <div className="ticket-print">
+              <button type="button" className="text-link small" onClick={() => printTicket(order, store.name)}>
+                주문표 인쇄
+              </button>
+            </div>
+          )}
           {pending && (
             <div className="minute-pick">
               <p>

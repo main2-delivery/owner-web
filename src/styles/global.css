@@ -653,6 +653,7 @@ body { background: #f4efec; font-size: 14px; }
 .order-sum .muted-row { color: var(--text-muted); }
 .order-sum .total-row { border-top: 1px solid var(--border); padding-top: 6px; font-size: 15px; font-weight: 800; }
 .order-sum .total-row dd { color: var(--primary); font-weight: 800; }
+.ticket-print { grid-column: 1 / -1; display: flex; justify-content: flex-end; } /* 주문표 인쇄 버튼 (DUDU-97) */
 .minute-pick { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; }
 .minute-pick p { font-size: 13px; }
 .minute-pick .muted { font-size: 12px; }
