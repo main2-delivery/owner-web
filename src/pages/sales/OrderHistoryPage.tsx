@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import PageHeader from '../../components/common/PageHeader'
 import SegmentTabs from '../../components/common/SegmentTabs'
 import FilterChips from '../../components/common/FilterChips'
@@ -8,6 +8,11 @@ import { useOrderHistory } from '../../hooks/sales/useOrderHistory'
 import { formatDateTime, formatWon } from '../../utils/format'
 import type { HistoryPeriod } from '../../types/sales'
 import type { OrderStatus } from '../../types/common'
+import Toast from '../../components/common/Toast'
+import { orderApi } from '../../api/order/orderApi'
+import { useCurrentStore } from '../../hooks/store/useCurrentStore'
+import { toOrder } from '../../utils/orderMapper'
+import { printTicket } from '../../utils/printTicket'
 
 const PAGE_SIZE = 7
 
@@ -29,6 +34,22 @@ export default function OrderHistoryPage() {
   const { result, loading, error } = useOrderHistory(period, status === 'ALL' ? undefined : status, page, PAGE_SIZE)
 
   const pages = Math.max(1, Math.ceil(result.totalElements / PAGE_SIZE))
+
+  // 주문표 인쇄 (DUDU-97): 목록에는 요약만 있어서, 누를 때 주문 상세를 받아 주문판과 같은 주문표로 인쇄
+  const { store } = useCurrentStore()
+  const [printingId, setPrintingId] = useState<number | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const closeToast = useCallback(() => setToast(null), [])
+  const print = async (orderId: number) => {
+    setPrintingId(orderId)
+    try {
+      printTicket(toOrder(await orderApi.getDetail(orderId)), store.name)
+    } catch {
+      setToast('주문표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요')
+    } finally {
+      setPrintingId(null)
+    }
+  }
 
   return (
     <div className="page">
@@ -78,6 +99,7 @@ export default function OrderHistoryPage() {
               <th className="num">금액</th>
               <th>결제</th>
               <th>상태</th>
+              <th>주문표</th>
             </tr>
           </thead>
           <tbody>
@@ -95,11 +117,24 @@ export default function OrderHistoryPage() {
                 <td>
                   <StatusChip status={r.status} />
                 </td>
+                <td>
+                  {/* 거절·취소 주문은 주방에 보낼 일이 없어 인쇄 버튼을 숨긴다 (주문판과 같음) */}
+                  {r.status !== 'REJECTED' && r.status !== 'CANCELED' && (
+                    <button
+                      type="button"
+                      className="text-link small"
+                      disabled={printingId === r.orderId}
+                      onClick={() => void print(r.orderId)}
+                    >
+                      주문표 인쇄
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
             {result.orders.length === 0 && (
               <tr>
-                <td colSpan={6} className="empty-cell">
+                <td colSpan={7} className="empty-cell">
                   {loading ? '불러오는 중이에요' : error ? '주문 내역을 불러오지 못했어요' : '조건에 맞는 주문이 없어요'}
                 </td>
               </tr>
@@ -120,6 +155,7 @@ export default function OrderHistoryPage() {
           ›
         </button>
       </nav>
+      {toast && <Toast message={toast} onClose={closeToast} />}
     </div>
   )
 }
