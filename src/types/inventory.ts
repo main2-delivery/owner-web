@@ -145,3 +145,201 @@ export interface DemandForecast {
   orders: number
   predicted: boolean
 }
+
+// ── 거래처 · 입고 · 발주서 (store-server B2~B4, DUDU-36) ──
+// 수량은 재료 기준 단위(g·ml·개) 정수, 금액은 원 정수. 시각은 서버 LocalDateTime ("2026-12-13T15:40:00")
+
+export interface Supplier {
+  supplierId: number
+  name: string
+  phone: string | null
+  managerName: string | null
+  memo: string | null
+  createdAt: string
+}
+
+// 등록·수정(전체 교체). 이름만 필수, 빈 글자는 서버가 비움으로 저장
+export interface SupplierRequest {
+  name: string
+  phone: string | null
+  managerName: string | null
+  memo: string | null
+}
+
+// 재료-거래처 연결: 이 재료를 이 거래처에서 포장 1개(packQty 기준 단위)에 packPrice 원으로 산다
+export interface IngredientSupplier {
+  ingredientSupplierId: number
+  ingredientId: number
+  ingredientName: string
+  unit: string
+  supplierId: number
+  supplierName: string
+  packName: string // 포대 · 박스 · 봉
+  packQty: number
+  packPrice: number
+  isDefault: boolean // 재료당 하나. 첫 연결은 자동으로 기본
+}
+
+export interface SupplierDetail {
+  supplier: Supplier
+  items: IngredientSupplier[]
+}
+
+export interface IngredientSupplierRequest {
+  packName: string
+  packQty: number
+  packPrice: number
+}
+
+export interface IngredientSupplierCreateRequest extends IngredientSupplierRequest {
+  supplierId: number
+}
+
+export interface InboundItem {
+  inboundItemId: number
+  ingredientId: number
+  ingredientName: string
+  unit: string
+  quantity: number
+  amount: number
+  unitPrice: number // 금액 ÷ 수량 (소수 둘째 자리)
+  purchaseOrderItemId: number | null
+}
+
+// 입고 1건 = 송장 1장
+export interface InboundSummary {
+  inboundId: number
+  supplierId: number | null // 비어 있으면 등록 안 된 곳 (시장 등)
+  supplierName: string | null
+  purchaseOrderId: number | null // 발주서로 받았으면 그 번호
+  totalAmount: number
+  itemCount: number
+  memo: string | null
+  receivedAt: string
+  createdAt: string
+}
+
+export interface Inbound extends Omit<InboundSummary, 'itemCount'> {
+  items: InboundItem[]
+}
+
+export interface InboundPage {
+  items: InboundSummary[]
+  nextCursor: number | null
+}
+
+export interface InboundFilter {
+  supplierId?: number
+  from?: string // yyyy-MM-dd (포함)
+  to?: string
+}
+
+export interface InboundLineRequest {
+  ingredientId: number
+  quantity: number
+  amount: number
+}
+
+// 직접 입고 (발주서 없이). 같은 재료는 한 줄로 합쳐서 보낸다
+export interface InboundCreateRequest {
+  supplierId: number | null
+  memo: string | null
+  items: InboundLineRequest[]
+}
+
+// 초안 → 확정 → 부분 입고 → 입고 완료. 초안·확정에서 취소
+export type PurchaseOrderStatus = 'DRAFT' | 'CONFIRMED' | 'PARTIALLY_RECEIVED' | 'RECEIVED' | 'CANCELLED'
+
+export interface PurchaseOrderItem {
+  purchaseOrderItemId: number
+  ingredientId: number
+  ingredientName: string
+  unit: string
+  packName: string // 발주 당시 연결 값 복사
+  packQty: number
+  packPrice: number
+  packCount: number
+  lineAmount: number
+  orderedQty: number // packQty × packCount
+  receivedQty: number
+  remainingQty: number // 더 받았으면 0
+}
+
+export interface PurchaseOrderSummary {
+  purchaseOrderId: number
+  supplierId: number
+  supplierName: string
+  status: PurchaseOrderStatus
+  statusLabel: string
+  expectedDate: string | null // yyyy-MM-dd
+  totalAmount: number // 예상 금액 (포장 가격 × 개수 합)
+  itemCount: number
+  createdAt: string
+  confirmedAt: string | null
+}
+
+export interface PurchaseOrder extends Omit<PurchaseOrderSummary, 'itemCount'> {
+  memo: string | null
+  cancelledAt: string | null
+  items: PurchaseOrderItem[]
+  inbounds: InboundSummary[]
+}
+
+export interface PurchaseOrderPage {
+  items: PurchaseOrderSummary[]
+  nextCursor: number | null
+}
+
+export interface PurchaseOrderFilter {
+  status?: PurchaseOrderStatus
+  supplierId?: number
+}
+
+export interface PurchaseOrderLineRequest {
+  ingredientId: number
+  packCount: number
+}
+
+// 초안 수정은 거래처를 뺀 전체 교체
+export interface PurchaseOrderUpdateRequest {
+  expectedDate: string | null
+  memo: string | null
+  items: PurchaseOrderLineRequest[]
+}
+
+export interface PurchaseOrderCreateRequest extends PurchaseOrderUpdateRequest {
+  supplierId: number
+}
+
+// 발주서로 입고: 일부 품목만, 일부 양만 받아도 된다 (더 받아도 됨)
+export interface PurchaseOrderReceiveRequest {
+  memo: string | null
+  items: { purchaseOrderItemId: number; quantity: number; amount: number }[]
+}
+
+// 레시피 (store-server). 메뉴는 owner-server 메뉴의 매장별 복사본이라 메뉴 관리에서 바꾸면 따라 바뀐다
+export interface StoreMenu {
+  menuId: number
+  name: string
+  price: number | null
+}
+
+// 메뉴 1개를 만들 때 쓰는 재료 양 (기준 단위 g·ml·개 정수)
+export interface RecipeLine {
+  ingredientId: number
+  ingredientName: string
+  unit: string
+  quantity: number
+}
+
+// items 가 비어 있으면 레시피 없음 → 주문이 들어와도 이 메뉴는 재고를 빼지 않는다
+export interface MenuRecipe {
+  menuId: number
+  menuName: string
+  items: RecipeLine[]
+}
+
+// 통째로 저장: 보낸 목록이 새 레시피 (최대 50줄, 같은 재료 두 줄이면 400)
+export interface RecipeUpdateRequest {
+  items: { ingredientId: number; quantity: number }[]
+}

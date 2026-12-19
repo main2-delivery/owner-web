@@ -17,6 +17,4 @@ export const menuApi = {
   // 대표·품절·숨김은 각각 PATCH { value }
   setFlag: (menuId: number, flag: MenuFlag, value: boolean) =>
     client.patch<ApiResponse<Menu>>(`/owner/menus/${menuId}/${FLAG_PATH[flag]}`, { value }).then((r) => r.data.data),
-  copy: (menuId: number) =>
-    client.post<ApiResponse<{ menuId: number }>>(`/owner/menus/${menuId}/copy`).then((r) => r.data.data),
 }
