@@ -14,6 +14,10 @@ import SalesReportPage from '../pages/sales/SalesReportPage'
 import InventoryPage from '../pages/inventory/InventoryPage'
 import StocktakePage from '../pages/inventory/StocktakePage'
 import PurchaseSuggestionPage from '../pages/inventory/PurchaseSuggestionPage'
+import PurchaseOrdersPage from '../pages/inventory/PurchaseOrdersPage'
+import InboundsPage from '../pages/inventory/InboundsPage'
+import SuppliersPage from '../pages/inventory/SuppliersPage'
+import RecipesPage from '../pages/inventory/RecipesPage'
 import StoreInfoPage from '../pages/store/StoreInfoPage'
 import StoreApplyPage from '../pages/store/StoreApplyPage'
 import BusinessHoursPage from '../pages/store/BusinessHoursPage'
@@ -42,6 +46,10 @@ export const router = createBrowserRouter([
           { path: '/inventory', element: <InventoryPage /> },
           { path: '/inventory/stocktake', element: <StocktakePage /> },
           { path: '/inventory/purchase', element: <PurchaseSuggestionPage /> },
+          { path: '/inventory/orders', element: <PurchaseOrdersPage /> },
+          { path: '/inventory/inbounds', element: <InboundsPage /> },
+          { path: '/inventory/suppliers', element: <SuppliersPage /> },
+          { path: '/inventory/recipes', element: <RecipesPage /> },
           { path: '/store', element: <StoreInfoPage /> },
           { path: '/store/apply', element: <StoreApplyPage /> },
           { path: '/store/hours', element: <BusinessHoursPage /> },

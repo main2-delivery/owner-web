@@ -681,3 +681,15 @@ body { background: #f4efec; font-size: 14px; }
 .ledger-entry .ledger-main, .ledger-entry .ledger-sub { display: flex; gap: 10px; align-items: baseline; }
 .ledger-entry .ledger-sub { font-size: 13px; }
 .ledger li.ledger-entry .muted { width: auto; }
+
+/* 거래처 · 발주서 · 입고 내역 (store-server 연동) */
+.table tr.clickable { cursor: pointer; }
+.table tr.clickable:hover td { background: var(--bg-soft); }
+.table tr.is-selected td { background: var(--primary-weak); }
+.table td.ellipsis { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-editor { display: flex; flex-direction: column; gap: 8px; }
+.line-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 8px; align-items: end; }
+.line-row > .input { height: 42px; }
+.line-row > .text-link { padding-bottom: 10px; }
+.line-row.recipe { grid-template-columns: 1.6fr 1fr auto; }
+.modal .table { margin-bottom: 4px; }

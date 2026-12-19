@@ -19,7 +19,8 @@ import type {
 } from '../../types/inventory'
 
 // 재고 (매장 관리 시스템, store-server). 재료 목록·등록·수정·삭제·부족 목록, 추가 항목(정의·값)을 서버와 연동한다 (DUDU-36).
-// 실사 보정(조정)·원장 이력도 서버 연동. 입고·레시피는 아직 서버 API 가 없어 목업 (주문 접수 시 자동 차감도 서버 몫)
+// 실사 보정(조정)·원장 이력·입고도 서버 연동. 레시피는 레시피 화면(recipeApi)에서 따로 다루고, 여기 recipe 는 목업 화면용
+// 주문 접수 시 레시피대로 재고를 빼는 것은 서버 몫 (원장에 DEDUCT)
 //
 // loading: 불러오는 중 · api: store-server 재료 · not-subscribed: 이 가게가 매장 관리에 가입 전
 // mock: 가게가 목업이거나 store-server 가 꺼져 있음 · error: 서버가 다른 이유로 거절
@@ -128,7 +129,7 @@ export function useInventory() {
     recipe: useMockStore(recipe),
     ledger: MOCK_LEDGER,
     byId: (id: number) => list.find((i) => i.id === id),
-    // 입고는 서버 API 전이라 목업에서만 화면 안에서 바뀐다
+    // 목업에서는 입고를 화면 안에서만 바꾼다 (서버 입고는 purchaseApi.createInbound → refresh)
     canChangeStock: source === 'mock',
     // 조정: 실제로 센 수량으로 맞춘다. 서버가 차이를 계산해 원장에 남기고, 바뀐 수량을 돌려준다
     adjust: async (id: number, actualStock: number, reason: string) => {
@@ -138,6 +139,15 @@ export function useInventory() {
     },
     afterStockChange: () => loadLowStock(store.storeId),
     reload: () => load(store.storeId),
+    // 입고처럼 서버에서 여러 재료 수량이 바뀐 뒤: 화면을 "불러오는 중"으로 바꾸지 않고 수량만 새로 받는다
+    refresh: async () => {
+      try {
+        ingredients.set((await inventoryApi.getIngredients(store.storeId)).map(fromRow))
+      } catch {
+        // 못 받으면 다음에 화면을 열 때 다시 받는다
+      }
+      await loadLowStock(store.storeId)
+    },
     // 매장 관리 가입 후 재료를 다시 불러온다
     subscribe: async () => {
       await inventoryApi.subscribe(store.storeId)
