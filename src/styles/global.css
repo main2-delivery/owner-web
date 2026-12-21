@@ -728,3 +728,6 @@ body { background: #f4efec; font-size: 14px; }
 .log-type { font-weight: 700; }
 .log-type.risk { color: var(--danger); }
 .link-btn { border: none; background: none; padding: 0; color: var(--blue); font-weight: 700; text-decoration: underline; }
+.place-pin { padding: 3px 8px; border-radius: 8px; border: 2px solid var(--border-strong); background: #fff; font-size: 11px; font-weight: 800;
+  color: var(--text); white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+.robot-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
