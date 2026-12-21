@@ -3,6 +3,7 @@ import PageHeader from '../../components/common/PageHeader'
 import Pill from '../../components/common/Pill'
 import RobotMap from '../../components/admin/RobotMap'
 import DispatchStrategyCard from '../../components/admin/DispatchStrategyCard'
+import SimulationSpeedCard from '../../components/admin/SimulationSpeedCard'
 import DispatchCompareCard from '../../components/admin/DispatchCompareCard'
 import { useRobotControl } from '../../hooks/admin/useRobotControl'
 import { ROBOT_STATUS, ROBOT_TYPE_LABEL, robotColor } from '../../constants/admin'
@@ -13,7 +14,7 @@ function remainText(seconds: number) {
   return m > 0 ? `${m}분 ${s}초` : `${s}초`
 }
 
-// 로봇 관제 (DUDU-53 C2): 지도 + 로봇 목록 + 배차 방식 바꾸기 + 방식 비교
+// 로봇 관제 (DUDU-53 C2): 지도 + 로봇 목록 + 시연 배속(DUDU-58) + 배차 방식 바꾸기 + 방식 비교
 export default function AdminControlPage() {
   const { robots, deliveries, trails, connected, error } = useRobotControl()
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -41,6 +42,7 @@ export default function AdminControlPage() {
           <p className="muted">로봇 색 = 그 로봇의 가게(🏪)·집(🏠)·길 색 · 실선 = 지나온 길 · 점선 = 남은 길 · 흐린 점선 = 가게 다음 집까지</p>
         </section>
         <div className="admin-side">
+          <SimulationSpeedCard />
           <DispatchStrategyCard />
           <section className="card">
             <div className="between">
