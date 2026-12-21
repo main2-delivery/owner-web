@@ -59,6 +59,20 @@ export interface ActiveDelivery {
   route: [number, number][] | null // [위도, 경도]. 없으면 직선으로
 }
 
+// 모니터링 그래프 하나 (GET /metrics/{key}). 서버마다 선 하나, points = [시각(초), 값]
+export interface MetricSeries {
+  application: string
+  points: [number, number][]
+}
+
+export interface Metric {
+  key: string
+  label: string
+  unit: string
+  stepSeconds: number
+  series: MetricSeries[]
+}
+
 export interface DispatchMethodStat {
   method: string // NEAREST / HUNGARIAN
   orders: number
