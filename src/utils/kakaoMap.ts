@@ -18,12 +18,24 @@ export interface KakaoOverlay {
   setMap(map: KakaoMap | null): void
   setPosition(position: KakaoLatLng): void
 }
+export interface KakaoPolyline {
+  setMap(map: KakaoMap | null): void
+  setPath(path: KakaoLatLng[]): void
+}
+export interface KakaoPolylineOptions {
+  path: KakaoLatLng[]
+  strokeWeight: number
+  strokeColor: string
+  strokeOpacity: number
+  strokeStyle: 'solid' | 'shortdash' | 'dash'
+}
 // 우리가 쓰는 것만 적은 타입 (SDK 전체 타입은 없음)
 export interface KakaoMaps {
   LatLng: new (lat: number, lng: number) => KakaoLatLng
   LatLngBounds: new () => KakaoLatLngBounds
   Map: new (container: HTMLElement, options: { center: KakaoLatLng; level: number }) => KakaoMap
   CustomOverlay: new (options: { position: KakaoLatLng; content: HTMLElement; yAnchor?: number }) => KakaoOverlay
+  Polyline: new (options: KakaoPolylineOptions) => KakaoPolyline
   load(callback: () => void): void
 }
 

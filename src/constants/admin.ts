@@ -69,6 +69,10 @@ export const ROBOT_STATUS: Record<AdminRobot['status'], { label: string; tone: P
   MAINTENANCE: { label: '정비', tone: 'gray' },
 }
 
+// 로봇마다 색 (관제 지도): 배달 중인 핀·그 로봇의 가게·집 핀·선이 같은 색 → 여러 대가 동시에 움직여도 누가 누구 건지 구분
+const ROBOT_PALETTE = ['#ea7f52', '#7b8fe8', '#3fb98c', '#d39a1b', '#c264c8', '#2fa3c9', '#e5616b', '#6b8e23', '#8b5cf6', '#f08a24']
+export const robotColor = (robotId: number) => ROBOT_PALETTE[(robotId - 1) % ROBOT_PALETTE.length]
+
 export const ROBOT_TYPE_LABEL: Record<AdminRobot['type'], string> = {
   SIDEWALK: '보도',
   ROAD: '차도',

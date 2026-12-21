@@ -5,7 +5,7 @@ import RobotMap from '../../components/admin/RobotMap'
 import DispatchStrategyCard from '../../components/admin/DispatchStrategyCard'
 import DispatchCompareCard from '../../components/admin/DispatchCompareCard'
 import { useRobotControl } from '../../hooks/admin/useRobotControl'
-import { ROBOT_STATUS, ROBOT_TYPE_LABEL } from '../../constants/admin'
+import { ROBOT_STATUS, ROBOT_TYPE_LABEL, robotColor } from '../../constants/admin'
 
 function remainText(seconds: number) {
   const m = Math.floor(seconds / 60)
@@ -15,21 +15,30 @@ function remainText(seconds: number) {
 
 // 로봇 관제 (DUDU-53 C2): 지도 + 로봇 목록 + 배차 방식 바꾸기 + 방식 비교
 export default function AdminControlPage() {
-  const { robots, connected, error } = useRobotControl()
+  const { robots, deliveries, trails, connected, error } = useRobotControl()
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const delivering = robots.filter((r) => r.status === 'DELIVERING').length
+  const waiting = deliveries.filter((d) => d.status === 'WAITING').length
+  const storeOf = (robotId: number) => deliveries.find((d) => d.robotId === robotId)?.storeName ?? '가게'
 
   return (
     <div className="page">
       <PageHeader
         title="로봇 관제"
-        description={`${connected ? '실시간 연결됨' : '실시간 연결 중…'} · 배달 중 ${delivering} / ${robots.length}대`}
+        description={`${connected ? '실시간 연결됨' : '실시간 연결 중…'} · 배달 중 ${delivering} / ${robots.length}대 · 배차 대기 ${waiting}건`}
       />
       {error && <p className="notice">{error}</p>}
 
       <div className="row">
         <section className="card grow">
-          <RobotMap robots={robots} selectedId={selectedId} onSelect={(robotId) => setSelectedId(robotId)} />
+          <RobotMap
+            robots={robots}
+            deliveries={deliveries}
+            trails={trails}
+            selectedId={selectedId}
+            onSelect={(robotId) => setSelectedId(robotId)}
+          />
+          <p className="muted">로봇 색 = 그 로봇의 가게(🏪)·집(🏠)·길 색 · 실선 = 지나온 길 · 점선 = 남은 길 · 흐린 점선 = 가게 다음 집까지</p>
         </section>
         <div className="admin-side">
           <DispatchStrategyCard />
@@ -46,13 +55,18 @@ export default function AdminControlPage() {
                   className={`robot-row${r.robotId === selectedId ? ' selected' : ''}`}
                   onClick={() => setSelectedId(r.robotId)}
                 >
-                  <strong>{r.name}</strong>
+                  <strong>
+                    {r.status === 'DELIVERING' && <i className="robot-swatch" style={{ background: robotColor(r.robotId) }} />}
+                    {r.name}
+                  </strong>
                   <Pill tone={ROBOT_STATUS[r.status].tone}>{ROBOT_STATUS[r.status].label}</Pill>
                   <span className="muted">
                     {ROBOT_TYPE_LABEL[r.type]} · 배터리 {r.battery}%
                   </span>
                   <span className="muted">
-                    {r.live ? `${r.live.phase === 'TO_STORE' ? '가게로' : '고객에게'} · 도착 ${remainText(r.live.remainingSeconds)}` : ''}
+                    {r.live
+                      ? `${r.live.phase === 'TO_STORE' ? `가게로 (${storeOf(r.robotId)})` : '고객에게'} · 도착 ${remainText(r.live.remainingSeconds)}`
+                      : ''}
                   </span>
                 </button>
               ))}

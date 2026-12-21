@@ -43,6 +43,22 @@ export interface RobotLocation {
   measuredAt: string
 }
 
+// 진행 중 배달 (관제 경로 표시, GET /deliveries/active). 어느 로봇이 어느 가게에서 어느 집으로 + 지금 단계의 길
+export interface ActiveDelivery {
+  deliveryId: number
+  orderId: number
+  status: 'WAITING' | 'ASSIGNED' | 'DELIVERING' // 배차 대기 / 가게로 / 고객에게
+  robotId: number | null
+  robotName: string | null
+  storeName: string
+  pickupLat: number
+  pickupLng: number
+  dropoffLat: number
+  dropoffLng: number
+  routePhase: 'TO_STORE' | 'TO_CUSTOMER' | null
+  route: [number, number][] | null // [위도, 경도]. 없으면 직선으로
+}
+
 export interface DispatchMethodStat {
   method: string // NEAREST / HUNGARIAN
   orders: number

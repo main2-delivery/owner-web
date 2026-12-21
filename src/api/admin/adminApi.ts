@@ -1,6 +1,7 @@
 import { client } from '../client'
 import type { ApiResponse } from '../../types/common'
 import type {
+  ActiveDelivery,
   ActivityLogPage,
   ActivityLogQuery,
   AdminRobot,
@@ -15,6 +16,7 @@ export const adminApi = {
   summary: (range: DateRange) =>
     client.get<ApiResponse<DashboardSummary>>('/owner/admin/dashboard/summary', { params: range }).then((r) => r.data.data),
   robots: () => client.get<ApiResponse<AdminRobot[]>>('/owner/admin/robots').then((r) => r.data.data),
+  activeDeliveries: () => client.get<ApiResponse<ActiveDelivery[]>>('/owner/admin/deliveries/active').then((r) => r.data.data),
   dispatchStats: (range: DateRange) =>
     client.get<ApiResponse<DispatchMethodStat[]>>('/owner/admin/dispatch/stats', { params: range }).then((r) => r.data.data),
   activitySummary: (range: DateRange) =>
