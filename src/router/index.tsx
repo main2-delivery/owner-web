@@ -24,6 +24,8 @@ import BusinessHoursPage from '../pages/store/BusinessHoursPage'
 import RequireAdmin from '../components/auth/RequireAdmin'
 import AdminLayout from '../components/admin/AdminLayout'
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
+import AdminControlPage from '../pages/admin/AdminControlPage'
+import AdminActivityLogPage from '../pages/admin/AdminActivityLogPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
@@ -64,7 +66,11 @@ export const router = createBrowserRouter([
         children: [
           {
             element: <AdminLayout />,
-            children: [{ path: '/admin', element: <AdminDashboardPage /> }],
+            children: [
+              { path: '/admin', element: <AdminDashboardPage /> },
+              { path: '/admin/control', element: <AdminControlPage /> },
+              { path: '/admin/logs', element: <AdminActivityLogPage /> },
+            ],
           },
         ],
       },
