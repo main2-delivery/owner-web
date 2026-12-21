@@ -693,3 +693,12 @@ body { background: #f4efec; font-size: 14px; }
 .line-row > .text-link { padding-bottom: 10px; }
 .line-row.recipe { grid-template-columns: 1.6fr 1fr auto; }
 .modal .table { margin-bottom: 4px; }
+
+/* ---------- 관리자 (DUDU-53): 업주 화면과 같은 색·카드를 쓰고, 관리자에만 있는 조각만 ---------- */
+.admin-period { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-period .segmented button { border: none; background: none; padding: 9px 18px; border-radius: 9px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.admin-period .segmented button.active { background: var(--primary); color: #fff; }
+.admin-date { width: 150px; height: 40px; }
+.admin-legend { display: flex; gap: 12px; }
+.admin-legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
+.admin-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
