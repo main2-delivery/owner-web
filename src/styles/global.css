@@ -507,6 +507,10 @@ body { background: #f4efec; font-size: 14px; }
 .open-pill.on { color: var(--green); }
 .open-pill.off { color: var(--text-muted); }
 .open-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* 시연 배속 (DUDU-58): 켜져 있을 때 눈에 띄게 (실제 속도로 착각하지 않게) */
+.sim-pill { color: #fff; background: var(--primary); border-color: var(--primary); font-weight: 700; }
+.cook-countdown { font-size: 11px; font-weight: 700; }
+.cook-countdown.over { color: var(--danger, #d33); }
 .closure-pill { color: var(--danger); border-color: var(--danger-weak); background: var(--danger-weak); text-decoration: none; font-weight: 700; }
 
 /* 본문: 왼쪽 아이콘 메뉴 + 둥근 흰 화면 */

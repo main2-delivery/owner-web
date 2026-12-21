@@ -34,6 +34,7 @@ export function toOrder(res: OwnerOrderResponse): Order {
     },
     elapsedMinutes: Math.max(0, Math.floor((Date.now() - ordered.getTime()) / 60_000)),
     cookMinutes: res.cookingMinutes ?? undefined,
+    readyAt: res.estimatedReadyAt ?? undefined,
     rejectReason: res.cancelReason ?? undefined,
   }
 }
