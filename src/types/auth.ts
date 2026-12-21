@@ -4,6 +4,7 @@ export interface OwnerMe {
   ownerId: number
   loginId: string
   name: string
+  admin: boolean // 관리자 계정 (DUDU-53). 화면 분기용일 뿐, 실제 제한은 서버가 요청마다 DB로 확인
 }
 
 export interface OwnerSignupRequest {
