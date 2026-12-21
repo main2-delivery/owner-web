@@ -73,6 +73,17 @@ export const ROBOT_STATUS: Record<AdminRobot['status'], { label: string; tone: P
 const ROBOT_PALETTE = ['#ea7f52', '#7b8fe8', '#3fb98c', '#d39a1b', '#c264c8', '#2fa3c9', '#e5616b', '#6b8e23', '#8b5cf6', '#f08a24']
 export const robotColor = (robotId: number) => ROBOT_PALETTE[(robotId - 1) % ROBOT_PALETTE.length]
 
+// 모니터링 그래프 순서 (서버 MetricQuery 의 key)
+export const METRIC_KEYS = ['requests', 'latency', 'errors', 'cpu', 'heap', 'db-pool']
+
+// 서버별 선 색·이름 (application 라벨 = spring.application.name)
+export const SERVER_LINE: Record<string, { label: string; color: string }> = {
+  'customer-server': { label: '고객', color: '#7b8fe8' },
+  'owner-server': { label: '업주', color: '#ea7f52' },
+  'delivery-server': { label: '배달', color: '#3fb98c' },
+  'store-server': { label: '매장 관리', color: '#c264c8' },
+}
+
 export const ROBOT_TYPE_LABEL: Record<AdminRobot['type'], string> = {
   SIDEWALK: '보도',
   ROAD: '차도',
