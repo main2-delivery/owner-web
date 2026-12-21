@@ -30,11 +30,15 @@ export async function checkLogin() {
   }
 }
 
+// 로그인한 뒤 처음 갈 화면: 관리자는 관리자 대시보드, 업주는 주문판 (DUDU-53)
+export const homePath = (owner: OwnerMe) => (owner.admin ? '/admin' : '/orders')
+
 export async function login(req: OwnerLoginRequest) {
   await authApi.login(req)
   resetCurrentStore() // 다른 계정으로 바꿔 로그인해도 이전 가게가 남지 않게
   const owner = await authApi.me()
   auth.set({ status: 'in', owner })
+  return owner // 로그인 화면이 관리자인지 보고 갈 곳을 정함
 }
 
 export async function logout() {
