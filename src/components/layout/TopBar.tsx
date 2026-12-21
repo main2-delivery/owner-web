@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 import { useAuth } from '../../hooks/auth/useAuth'
 import AlertControls from './AlertControls'
+import SimulationSpeedBadge from './SimulationSpeedBadge'
 
 interface Props {
   isOpen: boolean
@@ -32,6 +33,8 @@ export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
         </Link>
       )}
       <div className="topbar-right">
+        {/* 시연 배속 표시 (DUDU-58): 관리자가 켜면 "×20 시연 중" */}
+        <SimulationSpeedBadge />
         {/* 알림음 켜기·끄기, 볼륨, 다른 화면에서 새 주문 바로가기 (DUDU-96) */}
         <AlertControls />
         <span className="top-pill" title={source === 'mock' ? 'owner-server 에 연결하지 못해 목업 가게를 보여 주고 있어요' : undefined}>
