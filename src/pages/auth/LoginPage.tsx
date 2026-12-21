@@ -2,15 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import Button from '../../components/common/Button'
 import TextField from '../../components/common/TextField'
-import { checkLogin, login, useAuth } from '../../hooks/auth/useAuth'
+import { checkLogin, homePath, login, useAuth } from '../../hooks/auth/useAuth'
 import { serverFieldErrors } from '../../utils/authForm'
 
 // OWN-01: 로그인 (DUDU-74). 성공하면 서버가 HttpOnly 쿠키로 토큰을 내려 주고, 보던 화면(없으면 주문판)으로 간다
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { status } = useAuth()
-  const from = (location.state as { from?: string; signedUp?: boolean } | null)?.from ?? '/orders'
+  const { status, owner } = useAuth()
+  // 로그인 전에 보던 화면. 없으면 계정에 따라 (관리자 /admin, 업주 /orders)
+  const from = (location.state as { from?: string; signedUp?: boolean } | null)?.from
   const signedUp = (location.state as { signedUp?: boolean } | null)?.signedUp ?? false
 
   const [loginId, setLoginId] = useState('')
@@ -31,8 +32,8 @@ export default function LoginPage() {
     setSubmitting(true)
     setError(null)
     try {
-      await login({ loginId: loginId.trim(), password })
-      navigate(from, { replace: true })
+      const me = await login({ loginId: loginId.trim(), password })
+      navigate(from ?? homePath(me), { replace: true })
     } catch (err) {
       const errors = serverFieldErrors(err)
       // 서버는 아이디·비밀번호 중 무엇이 틀렸는지 알려 주지 않는다 (AUTH_LOGIN_FAILED 하나)
@@ -42,7 +43,7 @@ export default function LoginPage() {
     }
   }
 
-  if (status === 'in') return <Navigate to={from} replace />
+  if (status === 'in' && owner) return <Navigate to={from ?? homePath(owner)} replace />
 
   return (
     <div className="login">
