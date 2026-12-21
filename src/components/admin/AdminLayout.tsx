@@ -11,12 +11,18 @@ const ADMIN_NAV = [
   { to: '/admin', label: '대시보드', icon: 'dashboard' },
   { to: '/admin/control', label: '관제', icon: 'control' },
   { to: '/admin/logs', label: '행동 로그', icon: 'logs' },
-  // C3: 모니터링(/admin/monitoring)
+  { to: '/admin/monitoring', label: '모니터링', icon: 'monitoring' },
 ] as const
 
 function AdminIcon({ name }: { name: (typeof ADMIN_NAV)[number]['icon'] }) {
   const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true }
   switch (name) {
+    case 'monitoring':
+      return (
+        <svg {...common}>
+          <path d="M3 12h4l3-7 4 14 3-7h4" />
+        </svg>
+      )
     case 'logs':
       return (
         <svg {...common}>
