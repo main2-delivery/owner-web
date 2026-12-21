@@ -1,5 +1,8 @@
 // 관리자 화면 표시용 이름·색 (DUDU-53)
 
+import type { PillTone } from '../components/common/Pill'
+import type { AdminRobot } from '../types/admin'
+
 // 차트 색: global.css :root 와 같은 값 (SVG 그래프 속성엔 CSS 변수가 안 먹어서 값으로 둠)
 export const CHART_COLOR = {
   primary: '#ea7f52',
@@ -49,12 +52,34 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   NOTIFICATION_SETTING_CHANGE: '알림 설정 변경',
 }
 
-// 불만·이탈 신호 (차트에서 빨간색). 백엔드 ActivityType 주석의 묶음과 같음
-export const RISK_ACTIVITIES = new Set([
+// 불만·이탈 신호 (백엔드 ActivityType 주석의 묶음과 같음). 건수가 둘러보기보다 수백 배 적어서 따로 모아 자기 눈금으로 그림
+export const RISK_ACTIVITY_ORDER = [
   'ORDER_REJECTED',
   'PAYMENT_FAIL',
   'REFUND_REQUEST',
   'ADDRESS_UPDATE',
   'ADDRESS_DELETE',
   'NOTIFICATION_SETTING_CHANGE',
-])
+]
+export const RISK_ACTIVITIES = new Set(RISK_ACTIVITY_ORDER)
+
+export const ROBOT_STATUS: Record<AdminRobot['status'], { label: string; tone: PillTone }> = {
+  IDLE: { label: '대기', tone: 'green' },
+  DELIVERING: { label: '배달 중', tone: 'orange' },
+  MAINTENANCE: { label: '정비', tone: 'gray' },
+}
+
+export const ROBOT_TYPE_LABEL: Record<AdminRobot['type'], string> = {
+  SIDEWALK: '보도',
+  ROAD: '차도',
+}
+
+// 배차 방식 (배달 서버 DispatchMethod 와 같은 값)
+export const DISPATCH_METHODS = [
+  { value: 'NEAREST', label: '가까운 로봇', desc: '주문이 들어온 순서대로 가장 가까운 대기 로봇을 붙여요' },
+  { value: 'HUNGARIAN', label: '헝가리안', desc: '기다리는 주문 전체를 한 번에 짝지어 총 이동 거리를 줄여요' },
+]
+export const DISPATCH_METHOD_LABEL: Record<string, string> = {
+  NEAREST: '가까운 로봇',
+  HUNGARIAN: '헝가리안',
+}
