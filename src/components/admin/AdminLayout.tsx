@@ -9,12 +9,28 @@ import { logout, useAuth } from '../../hooks/auth/useAuth'
 // 여기선 가게·주문 관련은 아무것도 부르지 않음
 const ADMIN_NAV = [
   { to: '/admin', label: '대시보드', icon: 'dashboard' },
-  // C2: 관제(/admin/control), C3: 행동 로그(/admin/logs)·모니터링(/admin/monitoring)
+  { to: '/admin/control', label: '관제', icon: 'control' },
+  { to: '/admin/logs', label: '행동 로그', icon: 'logs' },
+  // C3: 모니터링(/admin/monitoring)
 ] as const
 
 function AdminIcon({ name }: { name: (typeof ADMIN_NAV)[number]['icon'] }) {
   const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, 'aria-hidden': true }
   switch (name) {
+    case 'logs':
+      return (
+        <svg {...common}>
+          <path d="M8 6h12M8 12h12M8 18h12" />
+          <path d="M4 6h.01M4 12h.01M4 18h.01" />
+        </svg>
+      )
+    case 'control':
+      return (
+        <svg {...common}>
+          <path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z" />
+          <circle cx="12" cy="11" r="2.2" />
+        </svg>
+      )
     default:
       return (
         <svg {...common}>
