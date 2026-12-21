@@ -4,6 +4,7 @@ import type {
   ActiveDelivery,
   ActivityLogPage,
   ActivityLogQuery,
+  Metric,
   AdminRobot,
   DashboardSummary,
   DateRange,
@@ -25,6 +26,9 @@ export const adminApi = {
       .then((r) => r.data.data),
   activityLogs: (query: ActivityLogQuery) =>
     client.get<ApiResponse<ActivityLogPage>>('/owner/admin/activity-logs', { params: query }).then((r) => r.data.data),
+  // 모니터링: 정해 둔 지표 이름만 (PromQL은 서버에), 최근 minutes 분 (5~180)
+  metric: (key: string, minutes: number) =>
+    client.get<ApiResponse<Metric>>(`/owner/admin/metrics/${key}`, { params: { minutes } }).then((r) => r.data.data),
   // 배차 방식은 배달 서버 설정이라 업주 서버가 대신 호출 (배달 서버 꺼져 있으면 503)
   dispatchStrategy: () => client.get<ApiResponse<string>>('/owner/admin/dispatch/strategy').then((r) => r.data.data),
   changeDispatchStrategy: (method: string) =>
