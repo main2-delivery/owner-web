@@ -1,13 +1,20 @@
 import { useState } from 'react'
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import PageHeader from '../../components/common/PageHeader'
 import PeriodPicker, { presetRange } from '../../components/admin/PeriodPicker'
 import { useAdminDashboard } from '../../hooks/admin/useAdminDashboard'
 import { formatWon } from '../../utils/format'
-import { ACTIVITY_LABEL, CHART_COLOR, ORDER_STATUS_LABEL, ORDER_STATUS_ORDER, RISK_ACTIVITIES } from '../../constants/admin'
+import {
+  ACTIVITY_LABEL,
+  CHART_COLOR,
+  ORDER_STATUS_LABEL,
+  ORDER_STATUS_ORDER,
+  RISK_ACTIVITIES,
+  RISK_ACTIVITY_ORDER,
+} from '../../constants/admin'
 import type { DateRange } from '../../types/admin'
 
-const ACTIVITY_TOP = 12 // 행동 종류가 21개라 많은 순 12개만
+const ACTIVITY_TOP = 12 // 일반 행동이 15개라 많은 순 12개만
 
 function orderBarColor(status: string) {
   if (status === 'REJECTED' || status === 'CANCELED') return CHART_COLOR.danger
@@ -15,7 +22,7 @@ function orderBarColor(status: string) {
   return CHART_COLOR.primary
 }
 
-// 관리자 대시보드 (DUDU-53 C1). 기간 고르기 → 숫자 카드 4개 + 주문 상태별 + 고객 행동 종류별
+// 관리자 대시보드 (DUDU-53). 기간 고르기 → 숫자 카드 5개 + 주문 상태별 + 고객 행동(일반) + 불만·이탈 신호
 export default function AdminDashboardPage() {
   const [range, setRange] = useState<DateRange>(() => presetRange(1))
   const { summary: S, activity, error } = useAdminDashboard(range)
@@ -27,10 +34,18 @@ export default function AdminDashboardPage() {
   }))
   const orderTotal = orderBars.reduce((sum, b) => sum + b.count, 0)
 
+  // 일반 행동: 불만·이탈 신호는 빼고 많은 순 (신호는 수백 배 적어서 같은 눈금이면 안 보임 → 아래 카드로 따로)
   const activityBars = Object.entries(activity ?? {})
+    .filter(([type]) => !RISK_ACTIVITIES.has(type))
     .map(([type, count]) => ({ type, label: ACTIVITY_LABEL[type] ?? type, count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, ACTIVITY_TOP)
+
+  // 불만·이탈 신호: 0건도 빠짐없이. 막대는 주문 1,000건당 (기간이 달라도 비교되게), 끝의 숫자는 건수
+  const riskBars = RISK_ACTIVITY_ORDER.map((type) => {
+    const count = activity?.[type] ?? 0
+    return { type, label: ACTIVITY_LABEL[type], count, per1000: orderTotal > 0 ? (count / orderTotal) * 1000 : 0 }
+  })
 
   const robots = S?.robotCounts ?? {}
   const robotTotal = Object.values(robots).reduce((sum, n) => sum + n, 0)
@@ -39,13 +54,19 @@ export default function AdminDashboardPage() {
   return (
     <div className="page">
       <PageHeader title="대시보드" description="주문·배달·로봇·고객 행동을 한눈에. 10초마다 새로고침">
-        <PeriodPicker value={range} onChange={setRange} />
+        <PeriodPicker value={range} onChange={(next) => setRange(next)} />
       </PageHeader>
       {error && <p className="notice">{error}</p>}
 
-      <div className="kpis">
+      {/* 숫자 카드가 5개라 이 화면만 5칸 (업주 오늘 요약과 같은 방식) */}
+      <div className="kpis" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
         <Kpi label="주문" value={`${orderTotal.toLocaleString('ko-KR')}건`} note={`거절·취소 ${(S?.orderCounts.REJECTED ?? 0) + (S?.orderCounts.CANCELED ?? 0)}건`} />
-        <Kpi label="매출" value={formatWon(S?.sales ?? 0)} note="접수 이후 주문의 결제 금액" />
+        <Kpi label="거래액" value={formatWon(S?.sales ?? 0)} note="고객 결제 금액 (접수 이후 주문)" />
+        <Kpi
+          label="수수료 수익"
+          value={formatWon(S?.commissionRevenue ?? 0)}
+          note={`배달 완료 ${(S?.settledCount ?? 0).toLocaleString('ko-KR')}건의 중개 수수료`}
+        />
         <Kpi
           label="평균 배달 시간"
           value={S?.avgDeliveryMinutes == null ? '-' : `${S.avgDeliveryMinutes.toFixed(1)}분`}
@@ -67,8 +88,8 @@ export default function AdminDashboardPage() {
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={orderBars}>
               <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} width={40} />
-              <Tooltip formatter={(v) => [`${v}건`, '주문']} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} width={56} />
+              <Tooltip formatter={(v) => [`${Number(v).toLocaleString('ko-KR')}건`, '주문']} />
               <Bar dataKey="count" radius={[6, 6, 0, 0]}>
                 {orderBars.map((b) => (
                   <Cell key={b.status} fill={orderBarColor(b.status)} />
@@ -81,16 +102,7 @@ export default function AdminDashboardPage() {
         <section className="card grow">
           <div className="between">
             <h3>고객 행동 (많은 순)</h3>
-            <span className="admin-legend">
-              <span>
-                <i style={{ background: CHART_COLOR.blue }} />
-                일반
-              </span>
-              <span>
-                <i style={{ background: CHART_COLOR.danger }} />
-                불만·이탈 신호
-              </span>
-            </span>
+            <span className="muted">건</span>
           </div>
           {activityBars.length === 0 ? (
             <p className="muted">이 기간에 쌓인 행동 로그가 없어요</p>
@@ -100,16 +112,29 @@ export default function AdminDashboardPage() {
                 <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
                 <YAxis type="category" dataKey="label" width={96} tick={{ fontSize: 12 }} />
                 <Tooltip formatter={(v) => [`${Number(v).toLocaleString('ko-KR')}건`, '행동']} />
-                <Bar dataKey="count" radius={[0, 6, 6, 0]}>
-                  {activityBars.map((b) => (
-                    <Cell key={b.type} fill={RISK_ACTIVITIES.has(b.type) ? CHART_COLOR.danger : CHART_COLOR.blue} />
-                  ))}
-                </Bar>
+                <Bar dataKey="count" fill={CHART_COLOR.blue} radius={[0, 6, 6, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
         </section>
       </div>
+
+      <section className="card">
+        <div className="between">
+          <h3>불만·이탈 신호</h3>
+          <span className="muted">막대 = 주문 1,000건당 · 끝 숫자 = 건수</span>
+        </div>
+        <ResponsiveContainer width="100%" height={riskBars.length * 40 + 30}>
+          <BarChart data={riskBars} layout="vertical" margin={{ left: 8, right: 72 }}>
+            <XAxis type="number" tick={{ fontSize: 12 }} />
+            <YAxis type="category" dataKey="label" width={110} tick={{ fontSize: 12 }} />
+            <Tooltip formatter={(v) => [`${Number(v).toFixed(1)}건`, '주문 1,000건당']} />
+            <Bar dataKey="per1000" fill={CHART_COLOR.danger} radius={[0, 6, 6, 0]}>
+              <LabelList dataKey="count" position="right" style={{ fontSize: 12 }} formatter={(v) => `${Number(v).toLocaleString('ko-KR')}건`} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </section>
     </div>
   )
 }

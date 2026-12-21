@@ -696,9 +696,35 @@ body { background: #f4efec; font-size: 14px; }
 
 /* ---------- 관리자 (DUDU-53): 업주 화면과 같은 색·카드를 쓰고, 관리자에만 있는 조각만 ---------- */
 .admin-period { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.admin-period .segmented button { border: none; background: none; padding: 9px 18px; border-radius: 9px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
-.admin-period .segmented button.active { background: var(--primary); color: #fff; }
+/* .segmented 는 원래 주소 탭(a)용. 화면 안 버튼 묶음(기간·배차 방식)도 같은 모양으로 */
+.segmented button { border: none; background: none; padding: 9px 18px; border-radius: 9px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.segmented button.active { background: var(--primary); color: #fff; }
 .admin-date { width: 150px; height: 40px; }
 .admin-legend { display: flex; gap: 12px; }
 .admin-legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
 .admin-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.admin-side { width: 360px; flex-shrink: 0; display: flex; flex-direction: column; gap: 20px; }
+.admin-map { height: 560px; border-radius: 12px; overflow: hidden; background: var(--bg-soft); }
+.admin-map.center { display: flex; align-items: center; justify-content: center; }
+.robot-pin { padding: 4px 10px; border-radius: 999px; border: 2px solid #fff; font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); cursor: pointer; transition: transform 0.2s; }
+.robot-pin.idle { background: var(--green); }
+.robot-pin.delivering { background: var(--primary); }
+.robot-pin.maintenance { background: var(--text-muted); }
+.robot-pin.selected { outline: 3px solid var(--blue); transform: scale(1.12); }
+.robot-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; }
+.robot-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: #fff; text-align: left; }
+.robot-row.selected { border-color: var(--primary-line); background: var(--primary-weak); }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-table th, .admin-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.admin-table th:first-child, .admin-table td:first-child { text-align: left; }
+.admin-table th { color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.admin-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-select { width: 200px; height: 40px; }
+.admin-user { width: 140px; height: 40px; }
+.admin-log-table th, .admin-log-table td { text-align: left; }
+.admin-log-table .log-detail { white-space: normal; word-break: break-all; color: var(--text-muted); max-width: 440px; }
+.log-type { font-weight: 700; }
+.log-type.risk { color: var(--danger); }
+.link-btn { border: none; background: none; padding: 0; color: var(--blue); font-weight: 700; text-decoration: underline; }
