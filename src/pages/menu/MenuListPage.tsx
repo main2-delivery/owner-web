@@ -14,15 +14,11 @@ import { formatWon } from '../../utils/format'
 // OWN-15: 메뉴 목록. 대표·품절·숨김은 바로 저장되고 고객 앱에 반영된다 (DUDU-15, 27)
 export default function MenuListPage() {
   const navigate = useNavigate()
-  const { menus, loading, toggle, copy, find, setDailyLimit } = useMenus()
+  const { menus, loading, toggle, find, setDailyLimit } = useMenus()
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
   const flip = (menuId: number, flag: MenuFlag) =>
     toggle(menuId, flag).catch((e) => setToast(apiErrorMessage(e, '바꾸지 못했어요. 잠시 후 다시 시도해 주세요')))
-  const duplicate = (menuId: number, name: string) =>
-    copy(menuId)
-      .then(() => setToast(`'${name}' 메뉴를 복사했어요`))
-      .catch((e) => setToast(apiErrorMessage(e, '복사하지 못했어요')))
   const [keyword, setKeyword] = useState('')
   const [limitMenuId, setLimitMenuId] = useState<number | null>(null)
   const limitMenu = limitMenuId != null ? find(limitMenuId) : undefined
@@ -102,14 +98,9 @@ export default function MenuListPage() {
                     <Toggle label={`${m.name} 숨김`} checked={m.hidden} onChange={() => flip(m.menuId, 'hidden')} />
                   </td>
                   <td>
-                    <div className="inline">
-                      <Link className="text-link" to={`/menus/${m.menuId}`}>
-                        수정
-                      </Link>
-                      <button type="button" className="text-link" onClick={() => duplicate(m.menuId, m.name)}>
-                        복사
-                      </button>
-                    </div>
+                    <Link className="text-link" to={`/menus/${m.menuId}`}>
+                      수정
+                    </Link>
                   </td>
                 </tr>
               ))}

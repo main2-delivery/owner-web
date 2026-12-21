@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
 import SegmentTabs from '../../components/common/SegmentTabs'
 import Button from '../../components/common/Button'
@@ -9,8 +10,14 @@ import Toast from '../../components/common/Toast'
 import { INVENTORY_TABS } from '../../constants/sales'
 import { stockLevel, useInventory } from '../../hooks/inventory/useInventory'
 import { SUPPLIER } from '../../mocks/inventory'
-import { formatQty } from '../../utils/format'
+import { formatKoreanDate, formatQty } from '../../utils/format'
 import { apiErrorMessage } from '../../utils/apiError'
+import { ConfirmModal } from './shared'
+import { useSubmit } from './useSubmit'
+import InboundModal from './InboundModal'
+import { purchaseApi } from '../../api/inventory/purchaseApi'
+import { useSuppliers } from '../../hooks/inventory/useSuppliers'
+import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 import type {
   CustomColumn,
   CustomColumnType,
@@ -34,7 +41,11 @@ const COLUMN_TYPES: { value: CustomColumnType; label: string }[] = [
   { value: 'NUMBER', label: '숫자' },
   { value: 'DATE', label: '날짜' },
 ]
-const NOT_READY = '입고 API 가 store-server 에 아직 없어요'
+// 입고 예정 = 확정됐거나 일부만 받은 발주서
+interface Expected {
+  count: number
+  next: string // 가장 가까운 예정일 · 거래처
+}
 
 // 표 칸에 보일 항목 값. 숫자는 천 단위 쉼표 (단위는 머리글에 있다)
 const showValue = (c: CustomColumn, v: CustomValue | undefined) => {
@@ -52,7 +63,7 @@ const toRequest = (draft: CustomDraft): CustomValuesRequest =>
   Object.fromEntries(Object.entries(draft).map(([id, v]) => [id, v.trim() === '' ? null : v.trim()]))
 
 // OWN-21: 재고 현황. 재료 목록·등록·수정·삭제와 추가 항목(칸·값)은 store-server 와 연동 (DUDU-36, 52).
-// 주문을 접수하면 레시피대로 서버에서 자동 차감한다 (서버 미구현)
+// 주문을 접수하면 레시피(레시피 화면)대로 서버에서 자동 차감한다
 export default function InventoryPage() {
   const inv = useInventory()
   const { source, ingredients, lowStock, customColumns, recipe, byId, inbound, canChangeStock } = inv
@@ -65,10 +76,39 @@ export default function InventoryPage() {
   const [deletingColumn, setDeletingColumn] = useState<CustomColumn | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
+  // 서버 입고 모달: 열린 상태면 처음 줄에 넣을 재료 번호 (없으면 0)
+  const [apiInbound, setApiInbound] = useState<number | null>(null)
+  const [expected, setExpected] = useState<Expected | null>(null)
 
   const target = inboundId != null ? byId(inboundId) : undefined
   const parsed = Number(amount)
   const isApi = source === 'api'
+  const { store } = useCurrentStore()
+  const { suppliers } = useSuppliers(isApi)
+  const canInbound = isApi || canChangeStock
+  const openInbound = (id?: number) => (isApi ? setApiInbound(id ?? 0) : setInboundId(id ?? ingredients[0]?.id ?? null))
+
+  useEffect(() => {
+    if (!isApi) return
+    let alive = true
+    Promise.all(
+      (['CONFIRMED', 'PARTIALLY_RECEIVED'] as const).map((status) => purchaseApi.getPurchaseOrders(store.storeId, { status }, undefined, 100)),
+    )
+      .then((pages) => {
+        if (!alive) return
+        const orders = pages.flatMap((p) => p.items)
+        const dated = orders.filter((o) => o.expectedDate).sort((a, b) => a.expectedDate!.localeCompare(b.expectedDate!))
+        const first = dated[0] ?? orders[0]
+        setExpected({
+          count: orders.length,
+          next: first ? `${first.expectedDate ? formatKoreanDate(first.expectedDate) : '날짜 미정'} · ${first.supplierName}` : '없어요',
+        })
+      })
+      .catch(() => alive && setExpected(null))
+    return () => {
+      alive = false
+    }
+  }, [isApi, store.storeId, toast])
 
   const header = (
     <PageHeader title="재고 관리" description="주문을 접수하면 레시피대로 재료가 자동으로 줄어들어요">
@@ -83,11 +123,7 @@ export default function InventoryPage() {
               ＋ 항목 추가
             </Button>
           )}
-          <Button
-            onClick={() => setInboundId(ingredients[0]?.id ?? null)}
-            disabled={!canChangeStock || ingredients.length === 0}
-            title={canChangeStock ? undefined : NOT_READY}
-          >
+          <Button onClick={() => openInbound()} disabled={!canInbound || ingredients.length === 0}>
             ＋ 입고 등록
           </Button>
         </>
@@ -127,8 +163,8 @@ export default function InventoryPage() {
         </section>
         <section className="card kpi">
           <span className="muted strong">입고 예정</span>
-          <strong>{isApi ? '—' : '1건'}</strong>
-          <span className="muted">{isApi ? '발주 연동 전이에요' : `${SUPPLIER.arrival} · ${SUPPLIER.name}`}</span>
+          <strong>{isApi ? (expected ? `${expected.count}건` : '—') : '1건'}</strong>
+          <span className="muted">{isApi ? (expected?.next ?? '발주서를 불러오지 못했어요') : `${SUPPLIER.arrival} · ${SUPPLIER.name}`}</span>
         </section>
       </div>
       <div className="row grow-y">
@@ -185,9 +221,8 @@ export default function InventoryPage() {
                         <button
                           type="button"
                           className="text-link"
-                          onClick={() => setInboundId(i.id)}
-                          disabled={!canChangeStock}
-                          title={canChangeStock ? undefined : NOT_READY}
+                          onClick={() => openInbound(i.id)}
+                          disabled={!canInbound}
                         >
                           입고
                         </button>
@@ -212,12 +247,20 @@ export default function InventoryPage() {
           )}
         </section>
         <aside className="col w-340">
+        {isApi ? (
+          <section className="card">
+            <h3>레시피</h3>
+            <p className="muted">메뉴마다 쓰는 재료와 양을 적어 두면, 주문을 접수할 때 그만큼 재고가 자동으로 빠져요. 빠진 기록은 실사 보정의 이력에서 "주문 차감"으로 볼 수 있어요.</p>
+            <Link className="text-link" to="/inventory/recipes">
+              레시피 관리 →
+            </Link>
+          </section>
+        ) : (
         <section className="card">
           <h3>레시피 · {recipe.menuName}</h3>
-          {isApi && <p className="muted">레시피 API 전이라 예시예요</p>}
           {recipe.items.map((it) => (
             <div key={it.ingredientId} className="soft-row">
-              <span>{isApi ? `재료 #${it.ingredientId}` : byId(it.ingredientId)?.name}</span>
+              <span>{byId(it.ingredientId)?.name}</span>
               <b>
                 {it.amount}
                 {it.unit}
@@ -226,6 +269,7 @@ export default function InventoryPage() {
           ))}
           <p className="muted">주문 1건 접수 → 위 재료가 수량만큼 자동 차감돼요. 거절·취소되면 다시 돌려놓아요.</p>
         </section>
+        )}
         </aside>
       </div>
       {target && (
@@ -266,6 +310,20 @@ export default function InventoryPage() {
           </div>
         </Modal>
       )}
+      {apiInbound != null && (
+        <InboundModal
+          ingredients={ingredients}
+          suppliers={suppliers}
+          initialIngredientId={apiInbound || undefined}
+          onClose={() => setApiInbound(null)}
+          onSubmit={async (req) => {
+            const saved = await purchaseApi.createInbound(store.storeId, req)
+            await inv.refresh()
+            setApiInbound(null)
+            setToast(`${saved.items.length}개 품목을 입고했어요 · 합계 ${saved.totalAmount.toLocaleString('ko-KR')}원`)
+          }}
+        />
+      )}
       {showCreate && (
         <CreateIngredientModal
           columns={isApi ? customColumns : []}
@@ -292,7 +350,7 @@ export default function InventoryPage() {
       {deleting && (
         <ConfirmModal
           title={`${deleting.name}을(를) 삭제할까요?`}
-          body="재고 목록에서 빠져요. 지금까지의 기록은 남고, 같은 이름으로 다시 등록할 수 있어요."
+          body={`재고 목록에서 빠져요. 지금까지의 기록은 남고, 같은 이름으로 다시 등록할 수 있어요.${isApi ? ' 레시피에서 쓰는 재료는 레시피에서 먼저 빼야 삭제돼요.' : ''}`}
           confirmLabel="삭제"
           onClose={() => setDeleting(null)}
           onConfirm={async () => {
@@ -460,23 +518,6 @@ function CreateIngredientModal({ columns, onClose, onSubmit }: CreateProps) {
   )
 }
 
-// 서버 요청을 보내는 모달 공통: 보내는 동안 버튼을 막고, 실패하면 서버 문구를 보여 준다
-function useSubmit() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const run = async (action: () => Promise<void>, fallback: string) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-    } catch (e) {
-      setError(apiErrorMessage(e, fallback))
-      setBusy(false)
-    }
-  }
-  return { busy, error, run }
-}
-
 // 재료 수정: 이름·안전 재고·추가 항목 값 (단위·수량은 서버에서 바꾸지 않는다)
 function EditIngredientModal({
   ingredient,
@@ -523,37 +564,6 @@ function EditIngredientModal({
           }
         >
           {busy ? '저장 중…' : '저장'}
-        </Button>
-      </div>
-    </Modal>
-  )
-}
-
-function ConfirmModal({
-  title,
-  body,
-  confirmLabel,
-  onClose,
-  onConfirm,
-}: {
-  title: string
-  body: string
-  confirmLabel: string
-  onClose: () => void
-  onConfirm: () => Promise<void>
-}) {
-  const { busy, error, run } = useSubmit()
-  return (
-    <Modal width={420}>
-      <h3 className="modal-title">{title}</h3>
-      <p className="muted">{body}</p>
-      {error && <p className="error-text">{error}</p>}
-      <div className="modal-footer">
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
-          취소
-        </Button>
-        <Button onClick={() => run(onConfirm, '처리하지 못했어요. 잠시 후 다시 시도해 주세요')} disabled={busy}>
-          {busy ? '처리 중…' : confirmLabel}
         </Button>
       </div>
     </Modal>

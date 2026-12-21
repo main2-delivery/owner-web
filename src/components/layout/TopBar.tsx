@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
+import { useAuth } from '../../hooks/auth/useAuth'
 import AlertControls from './AlertControls'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 // 얇은 상단 바: 로고 · 영업 상태 / 가게 이름 · 로그아웃
 export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
   const { source, store } = useCurrentStore()
+  const { owner } = useAuth()
   return (
     <header className="topbar">
       <div className="topbar-brand">
@@ -36,6 +38,12 @@ export default function TopBar({ isOpen, onToggleOpen, onLogout }: Props) {
           {source === 'loading' ? '…' : store.name}
           {source === 'mock' && <span className="muted"> · 목업</span>}
         </span>
+        {/* 가게도 있는 관리자 계정이면 관리자 화면으로 (DUDU-53) */}
+        {owner?.admin && (
+          <Link to="/admin" className="top-pill">
+            관리자 화면
+          </Link>
+        )}
         <button className="top-pill ghost" onClick={onLogout}>
           로그아웃
         </button>

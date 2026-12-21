@@ -44,7 +44,11 @@ export const NAV_GROUPS: NavGroup[] = [
     to: '/inventory',
     items: [
       { to: '/inventory', label: '재고 현황' },
+      { to: '/inventory/recipes', label: '레시피' },
       { to: '/inventory/purchase', label: '발주 제안' },
+      { to: '/inventory/orders', label: '발주서' },
+      { to: '/inventory/inbounds', label: '입고 내역' },
+      { to: '/inventory/suppliers', label: '거래처' },
       { to: '/inventory/stocktake', label: '재고 실사' },
     ],
     match: (p) => p.startsWith('/inventory'),

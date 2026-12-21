@@ -5,7 +5,8 @@ import { MOCK_MENUS } from '../../mocks/menus'
 import { useCurrentStore } from '../store/useCurrentStore'
 import type { DailyLimit, Menu, MenuFlag } from '../../types/menu'
 
-// 메뉴 목록·등록·수정·삭제·복사, 대표·품절·숨김은 owner-server(menuApi)와 연동한다 (서버가 꺼져 있으면 목업).
+// 메뉴 목록·등록·수정·삭제, 대표·품절·숨김은 owner-server(menuApi)와 연동한다 (서버가 꺼져 있으면 목업).
+// 메뉴 복사는 서버 API(copyMenu)가 주석 처리되어 있어 화면에서 뺐다
 // 한정 수량은 아직 백엔드 API가 없어 화면에서만 바뀐다 (메뉴 묶음·카테고리는 ERD에 없어 쓰지 않음)
 const menus = createMockStore<Menu[]>([])
 const loading = createMockStore(true)
@@ -68,17 +69,6 @@ export function useMenus() {
         update(menuId, { [flag]: !value })
         throw e
       }
-    },
-    copy: async (menuId: number) => {
-      const target = list.find((m) => m.menuId === menuId)
-      if (!target) return
-      // 서버는 이름·설명·가격·사진만 복사하고 대표·품절·숨김은 꺼진 채로 만든다
-      const base = { ...target, soldOut: false, hidden: false, representative: false, dailyLimit: null }
-      const newId = isApi ? (await menuApi.copy(menuId)).menuId : Math.max(0, ...list.map((m) => m.menuId)) + 1
-      menus.set((prev) => {
-        const at = prev.findIndex((m) => m.menuId === menuId)
-        return [...prev.slice(0, at + 1), { ...base, menuId: newId }, ...prev.slice(at + 1)]
-      })
     },
     save: async (menu: Menu) => {
       if (!isApi) {
