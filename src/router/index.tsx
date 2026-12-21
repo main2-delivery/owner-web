@@ -26,6 +26,7 @@ import AdminLayout from '../components/admin/AdminLayout'
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
 import AdminControlPage from '../pages/admin/AdminControlPage'
 import AdminActivityLogPage from '../pages/admin/AdminActivityLogPage'
+import AdminMonitoringPage from '../pages/admin/AdminMonitoringPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
@@ -70,6 +71,7 @@ export const router = createBrowserRouter([
               { path: '/admin', element: <AdminDashboardPage /> },
               { path: '/admin/control', element: <AdminControlPage /> },
               { path: '/admin/logs', element: <AdminActivityLogPage /> },
+              { path: '/admin/monitoring', element: <AdminMonitoringPage /> },
             ],
           },
         ],
