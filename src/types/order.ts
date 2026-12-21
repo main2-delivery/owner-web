@@ -32,5 +32,6 @@ export interface Order {
   history: OrderHistory
   elapsedMinutes: number // 주문 후 지난 시간 (목록 오른쪽 표시용)
   cookMinutes?: number // 접수 때 고른 예상 조리 시간
+  readyAt?: string // 조리 완료 예정 시각 (시연 배속 모드면 배율만큼 당겨짐)
   rejectReason?: string
 }

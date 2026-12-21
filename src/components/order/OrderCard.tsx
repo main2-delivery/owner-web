@@ -2,6 +2,7 @@ import type { Order } from '../../types/order'
 import { useState } from 'react'
 import { STATUS_LABEL, COOK_MINUTES, toCookMinutesStep } from '../../constants/order'
 import CookMinutesSlider from './CookMinutesSlider'
+import CookCountdown from './CookCountdown'
 import { formatWon } from '../../utils/format'
 import { printTicket } from '../../utils/printTicket'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
@@ -72,6 +73,7 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
               <div className="act act-info">
                 <span>조리 중</span>
                 <b>{order.cookMinutes != null ? `${order.cookMinutes}분` : '—'}</b>
+                {order.readyAt && <CookCountdown readyAt={order.readyAt} />}
               </div>
               <button className="act act-primary" disabled={busy} onClick={on.onFinishCooking}>
                 조리 완료
