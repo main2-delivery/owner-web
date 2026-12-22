@@ -343,3 +343,24 @@ export interface MenuRecipe {
 export interface RecipeUpdateRequest {
   items: { ingredientId: number; quantity: number }[]
 }
+
+// 실사 보정 제안 (DUDU-65). 실사를 저장하면 잠시 뒤 서버가 계산해서 만든다
+//  예) 카페 라떼 · 우유 220ml → 237ml (+7.7%): 최근 실사들로 보면 레시피보다 약 k 배(±sd) 쓰이고 있음
+export interface CorrectionSuggestion {
+  suggestionId: number
+  ingredientId: number
+  ingredientName: string
+  unit: string
+  menuId: number
+  menuName: string | null
+  recipeQty: number
+  newQty: number
+  changePercent: number
+  k: number // 지금 레시피 대비 실제 사용 배수
+  sd: number // k 의 흔들림
+  kCommon: number // 재료 공통값
+  wastePerDay: number // 메뉴와 상관없이 하루에 빠지는 양
+  intervalCount: number // 계산에 쓴 실사 구간 수
+  computedAt: string
+  status: 'PENDING' | 'APPLIED' | 'DISMISSED' | 'SUPERSEDED' | 'NONE'
+}
