@@ -92,6 +92,8 @@ export interface LedgerItem {
   stockAfter: number // 이 기록 직후 수량
   reason: string | null // 조정일 때만
   reasonLabel: string | null
+  inboundId: number | null // 입고 줄이면 입고 번호
+  orderId: number | null // 주문 차감·복원 줄이면 주문 번호
   createdAt: string // 2026-12-13T14:26:00
 }
 

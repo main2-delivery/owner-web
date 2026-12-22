@@ -13,6 +13,7 @@ import OrderHistoryPage from '../pages/sales/OrderHistoryPage'
 import SalesReportPage from '../pages/sales/SalesReportPage'
 import InventoryPage from '../pages/inventory/InventoryPage'
 import StocktakePage from '../pages/inventory/StocktakePage'
+import LedgerPage from '../pages/inventory/LedgerPage'
 import PurchaseSuggestionPage from '../pages/inventory/PurchaseSuggestionPage'
 import PurchaseOrdersPage from '../pages/inventory/PurchaseOrdersPage'
 import InboundsPage from '../pages/inventory/InboundsPage'
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
           { path: '/sales/report', element: <SalesReportPage /> },
           { path: '/inventory', element: <InventoryPage /> },
           { path: '/inventory/stocktake', element: <StocktakePage /> },
+          { path: '/inventory/ledger', element: <LedgerPage /> },
           { path: '/inventory/purchase', element: <PurchaseSuggestionPage /> },
           { path: '/inventory/orders', element: <PurchaseOrdersPage /> },
           { path: '/inventory/inbounds', element: <InboundsPage /> },
