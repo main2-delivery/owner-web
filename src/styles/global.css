@@ -693,3 +693,11 @@ body { background: #f4efec; font-size: 14px; }
 .line-row > .text-link { padding-bottom: 10px; }
 .line-row.recipe { grid-template-columns: 1.6fr 1fr auto; }
 .modal .table { margin-bottom: 4px; }
+
+/* 재고 원장 탭: 기간 안 전부를 한 표에, 표 안에서 스크롤 (머리줄 고정) */
+.ledger-scroll { max-height: calc(100vh - 340px); min-height: 240px; overflow: auto; }
+.ledger-scroll .table thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.ledger-balance td { background: var(--bg-soft); font-weight: 700; }
+.ledger-summary { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.ledger-filters.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+@media (max-width: 720px) { .ledger-filters.wide { grid-template-columns: 1fr 1fr; } }

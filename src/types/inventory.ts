@@ -102,6 +102,14 @@ export interface LedgerPage {
   nextCursor: number | null // 다음 요청의 before. null 이면 끝
 }
 
+// 기간 원장 (원장 탭): 기간 안 전부(오래된 순, 최대 500줄). 재료를 골랐을 때만 기초·기말이 온다
+export interface LedgerPeriod {
+  opening: number | null // 기초: 기간 시작 직전 재고
+  closing: number | null // 기말: 기간 끝 시점 재고
+  items: LedgerItem[]
+  truncated: boolean // 500줄을 넘어 잘렸으면 true
+}
+
 export interface LedgerFilter {
   ingredientId?: number
   type?: LedgerType
