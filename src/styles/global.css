@@ -736,3 +736,23 @@ body { background: #f4efec; font-size: 14px; }
   color: var(--text); white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
 .robot-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
 .admin-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+
+/* 바쁨 모드 스위치 (DUDU-119) */
+.kitchen-mode { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+.kitchen-mode button { border: 0; background: none; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+.kitchen-mode button.is-on { background: var(--primary-btn); color: #fff; }
+.kitchen-mode button:disabled { cursor: default; opacity: .6; }
+.kitchen-mode button:focus-visible { outline: 2px solid var(--primary-btn); outline-offset: 1px; }
+
+/* 자동 접수·거절 카운트다운 (DUDU-118·119): 새 주문 팝업 맨 위 */
+.auto-accept-bar { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--notice); }
+.auto-accept-bar p { margin: 0; font-size: 14px; color: var(--text); }
+.auto-accept-bar b { color: var(--primary-btn); }
+.auto-accept-track { display: block; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .08); overflow: hidden; }
+.auto-accept-track span { display: block; height: 100%; background: var(--primary-btn); transform-origin: left; transition: transform .2s linear; }
+
+.auto-accept-bar.is-reject { background: var(--danger-weak); }
+.auto-accept-bar.is-reject b { color: var(--danger); }
+.auto-accept-bar.is-reject .auto-accept-track span { background: var(--danger); }
+.auto-accept-bar.is-review { background: var(--notice); }
+.auto-accept-held { margin: 0; font-size: 13px; }

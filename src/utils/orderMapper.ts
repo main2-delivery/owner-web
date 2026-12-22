@@ -36,5 +36,13 @@ export function toOrder(res: OwnerOrderResponse): Order {
     cookMinutes: res.cookingMinutes ?? undefined,
     readyAt: res.estimatedReadyAt ?? undefined,
     rejectReason: res.cancelReason ?? undefined,
+    recommend:
+      res.recommendedMinutes != null && res.recommendDecision && res.recommendSource
+        ? { minutes: res.recommendedMinutes, decision: res.recommendDecision, source: res.recommendSource }
+        : undefined,
+    autoAccepted: res.acceptedKind === 'AUTO',
+    cookingOrderCount: res.cookingOrderCount ?? undefined,
+    autoAction: res.autoAction ?? undefined,
+    autoActionAt: res.autoActionAt ?? undefined,
   }
 }
