@@ -4,6 +4,7 @@ import Pill from '../../components/common/Pill'
 import RobotMap from '../../components/admin/RobotMap'
 import DispatchStrategyCard from '../../components/admin/DispatchStrategyCard'
 import SimulationSpeedCard from '../../components/admin/SimulationSpeedCard'
+import CookingModelCard from '../../components/admin/CookingModelCard'
 import DispatchCompareCard from '../../components/admin/DispatchCompareCard'
 import { useRobotControl } from '../../hooks/admin/useRobotControl'
 import { ROBOT_STATUS, ROBOT_TYPE_LABEL, robotColor } from '../../constants/admin'
@@ -44,6 +45,7 @@ export default function AdminControlPage() {
         <div className="admin-side">
           <SimulationSpeedCard />
           <DispatchStrategyCard />
+          <CookingModelCard />
           <section className="card">
             <div className="between">
               <h3>로봇</h3>
