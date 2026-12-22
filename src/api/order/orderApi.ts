@@ -24,6 +24,14 @@ export interface OwnerOrderResponse {
   requestNote: string | null
   paymentMethod: string
   items: { menuName: string; unitPrice: number; quantity: number }[]
+  // 조리 시간 추천 (DUDU-118). 예측이 없으면 null
+  recommendedMinutes?: number | null
+  recommendDecision?: 'MANUAL' | 'AUTO_ELIGIBLE' | 'REVIEW' | 'RESTRICTED' | null
+  recommendSource?: 'MODEL' | 'STATS' | 'NONE' | null
+  acceptedKind?: 'MANUAL' | 'AUTO' | null // AUTO: 서버 자동 접수 (DUDU-119)
+  cookingOrderCount?: number | null // 예측 때 조리 중이던 주문 수 (10건 이상이면 주문 폭주)
+  autoAction?: 'ACCEPT' | 'REJECT' | null // 예약된 자동 처리 (접수 대기 중일 때만, DUDU-119)
+  autoActionAt?: string | null // 자동 처리 예정 시각. 그 전에 팝업을 건드리면(holdAuto) 점주가 직접 처리
 }
 
 // 접수·거절·조리 완료 응답 (OrderStatusResponseDto)
@@ -47,6 +55,8 @@ export const orderApi = {
       .then((r) => r.data.data),
   reject: (orderId: number, reason: string) =>
     client.post<ApiResponse<OrderStatusResponse>>(`/owner/orders/${orderId}/reject`, { reason }).then((r) => r.data.data),
+  // 자동 접수·거절 멈춤 (DUDU-119): 팝업에서 거절을 누르거나 시간을 바꾸면
+  holdAuto: (orderId: number) => client.post<ApiResponse<null>>(`/owner/orders/${orderId}/auto-hold`),
   cooked: (orderId: number) =>
     client.post<ApiResponse<OrderStatusResponse>>(`/owner/orders/${orderId}/cooked`).then((r) => r.data.data),
   getHistory: (storeId: number, query: OrderHistoryQuery) =>
