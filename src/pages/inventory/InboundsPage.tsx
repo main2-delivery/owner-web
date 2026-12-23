@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
-import SegmentTabs from '../../components/common/SegmentTabs'
 import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import Toast from '../../components/common/Toast'
-import { INVENTORY_TABS } from '../../constants/sales'
 import { useInventory } from '../../hooks/inventory/useInventory'
 import { useSuppliers } from '../../hooks/inventory/useSuppliers'
 import { useCursorList } from '../../hooks/inventory/useCursorList'
@@ -63,7 +61,6 @@ export default function InboundsPage() {
 
   const header = (
     <PageHeader title="입고 내역" description="받은 물건과 실제로 쓴 돈이 송장 단위로 남아요">
-      <SegmentTabs items={INVENTORY_TABS} />
       {isApi && (
         <Button onClick={() => setCreating(true)} disabled={inv.ingredients.length === 0}>
           ＋ 입고 등록

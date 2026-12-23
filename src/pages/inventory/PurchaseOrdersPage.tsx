@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
-import SegmentTabs from '../../components/common/SegmentTabs'
 import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import Modal from '../../components/common/Modal'
 import TextField from '../../components/common/TextField'
 import Toast from '../../components/common/Toast'
 import FilterChips from '../../components/common/FilterChips'
-import { INVENTORY_TABS } from '../../constants/sales'
 import { useInventory } from '../../hooks/inventory/useInventory'
 import { useSuppliers } from '../../hooks/inventory/useSuppliers'
 import { useCursorList } from '../../hooks/inventory/useCursorList'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 import { purchaseApi } from '../../api/inventory/purchaseApi'
+import { autoOrderApi } from '../../api/inventory/autoOrderApi'
+import type { AutoOrderPlan } from '../../types/autoOrder'
 import { apiErrorMessage } from '../../utils/apiError'
 import { formatDateTime, formatKoreanDate, formatQty, formatWon, toYmd } from '../../utils/format'
 import { ConfirmModal, ServerOnlyNotice } from './shared'
@@ -44,7 +44,9 @@ export default function PurchaseOrdersPage() {
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [supplierId, setSupplierId] = useState<number | ''>('')
   const [version, setVersion] = useState(0)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  // ?id=123 으로 들어오면 그 발주서를 바로 연다 (자동 발주 화면의 '고치기')
+  const [params] = useSearchParams()
+  const [selectedId, setSelectedId] = useState<number | null>(() => Number(params.get('id')) || null)
   const [order, setOrder] = useState<PurchaseOrder | null>(null)
   const [orderError, setOrderError] = useState<string | null>(null)
   const [form, setForm] = useState<PurchaseOrder | 'new' | null>(null)
@@ -52,6 +54,31 @@ export default function PurchaseOrdersPage() {
   const [action, setAction] = useState<'confirm' | 'cancel' | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
+  const [autoIds, setAutoIds] = useState<number[]>([])
+  const [plan, setPlan] = useState<AutoOrderPlan | null>(null)
+
+  // 자동 발주가 만든 발주서 번호 (목록 '자동' 표시). 목록이 바뀔 때 다시 받는다 (초안은 서버가 따로 만듦)
+  useEffect(() => {
+    if (!isApi) return
+    autoOrderApi
+      .getAutoPurchaseOrderIds(store.storeId)
+      .then(setAutoIds)
+      .catch(() => setAutoIds([]))
+  }, [isApi, store.storeId, version])
+
+  // 자동 발주 초안이면 근거(재료별 예측·며칠치·재고)를 같이 보여 준다
+  useEffect(() => {
+    setPlan(null)
+    if (selectedId == null || !autoIds.includes(selectedId)) return
+    let alive = true
+    autoOrderApi
+      .getPlan(store.storeId, selectedId)
+      .then((p) => alive && setPlan(p))
+      .catch(() => alive && setPlan(null))
+    return () => {
+      alive = false
+    }
+  }, [selectedId, autoIds, store.storeId])
 
   const filter = { status: status === 'ALL' ? undefined : status, supplierId: supplierId === '' ? undefined : supplierId }
   const list = useCursorList(
@@ -85,7 +112,6 @@ export default function PurchaseOrdersPage() {
 
   const header = (
     <PageHeader title="발주서" description="거래처에 보낼 발주서를 만들고, 물건이 오면 받은 만큼 입고 처리해요">
-      <SegmentTabs items={INVENTORY_TABS} />
       {isApi && (
         <Button onClick={() => setForm('new')} disabled={sup.suppliers.length === 0} title={sup.suppliers.length ? undefined : '거래처를 먼저 등록해 주세요'}>
           ＋ 발주서 작성
@@ -139,7 +165,9 @@ export default function PurchaseOrdersPage() {
                     className={`clickable${o.purchaseOrderId === selectedId ? ' is-selected' : ''}`}
                     onClick={() => setSelectedId(o.purchaseOrderId)}
                   >
-                    <td className="muted">#{o.purchaseOrderId}</td>
+                    <td className="muted">
+                      #{o.purchaseOrderId} {autoIds.includes(o.purchaseOrderId) && <Pill tone="blue">자동</Pill>}
+                    </td>
                     <td>
                       <b>{o.supplierName}</b>
                     </td>
@@ -227,6 +255,32 @@ export default function PurchaseOrdersPage() {
                   )}
                 </div>
               </section>
+              {plan && (
+                <section className="card">
+                  <div className="inline">
+                    <h3 className="grow">자동 발주 근거</h3>
+                    <span className="muted small">{formatDateTime(plan.computedAt)} 계산</span>
+                  </div>
+                  <ul className="ledger">
+                    {plan.items
+                      .filter((p) => p.packCount > 0)
+                      .map((p) => (
+                        <li key={p.ingredientId} className="ledger-entry">
+                          <div className="ledger-main">
+                            <b className="grow">{p.name}</b>
+                            <Pill tone={p.method === 'model' ? 'blue' : 'gray'}>{p.method === 'model' ? '예측 모델' : '최근 14일 평균'}</Pill>
+                          </div>
+                          <div className="ledger-sub muted">
+                            {p.horizonDays}일 예상 {formatQty(p.forecastTotal, p.unit)} + 안전재고 {formatQty(p.safetyStock, p.unit)} − (재고{' '}
+                            {formatQty(p.stock, p.unit)}
+                            {p.incoming > 0 && ` + 오는 중 ${formatQty(p.incoming, p.unit)}`}) → {formatQty(p.orderQty, p.unit)}
+                          </div>
+                        </li>
+                      ))}
+                  </ul>
+                  <p className="muted small">기록 {Math.max(...plan.items.map((p) => p.historyDays))}일 · 확정 전에 수정할 수 있어요</p>
+                </section>
+              )}
               <section className="card grow">
                 <h3>품목</h3>
                 <ul className="ledger">

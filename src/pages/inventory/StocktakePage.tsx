@@ -1,29 +1,18 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
-import SegmentTabs from '../../components/common/SegmentTabs'
 import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import Toast from '../../components/common/Toast'
-import { INVENTORY_TABS } from '../../constants/sales'
 import { useInventory } from '../../hooks/inventory/useInventory'
-import { useLedger } from '../../hooks/inventory/useLedger'
 import { useCorrections } from '../../hooks/inventory/useCorrections'
-import { formatDateTime, formatQty } from '../../utils/format'
+import { formatQty } from '../../utils/format'
 import { apiErrorMessage } from '../../utils/apiError'
-import type { CorrectionSuggestion, Ingredient, LedgerFilter, LedgerType } from '../../types/inventory'
+import type { CorrectionSuggestion, Ingredient } from '../../types/inventory'
 
 // 4주 평균 로스율 (서버 계산값, 목업)
 const AVG_LOSS_RATE = 0.06
 const LOSS_TARGET_ID = 1 // 떡볶이 떡
-
-const LEDGER_TYPES: { value: LedgerType; label: string }[] = [
-  { value: 'INITIAL', label: '최초등록' },
-  { value: 'ADJUST', label: '조정' },
-  { value: 'INBOUND', label: '입고' },
-  { value: 'DEDUCT', label: '주문 차감' },
-  { value: 'RESTORE', label: '주문 취소 복원' },
-]
 
 const signed = (delta: number, unit: string) => (delta === 0 ? `±0${unit}` : `${delta > 0 ? '+' : '−'}${formatQty(Math.abs(delta), unit)}`)
 
@@ -40,14 +29,12 @@ export default function StocktakePage() {
   const [suggestionDone, setSuggestionDone] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
-  const [filter, setFilter] = useState<LedgerFilter>({})
-  const [ledgerVersion, setLedgerVersion] = useState(0)
-  const ledger = useLedger(filter, isApi, ledgerVersion)
   const corrections = useCorrections(isApi)
 
   const filled = ingredients.filter((i) => (counted[i.id] ?? '') !== '')
   // 서버 모드는 채운 줄마다 사유가 있어야 저장할 수 있다
-  const missingReason = isApi && filled.some((i) => !reasons[i.id])
+  const noReason = isApi ? filled.filter((i) => !reasons[i.id]).length : 0
+  const missingReason = noReason > 0
 
   const save = async () => {
     if (!isApi) {
@@ -76,30 +63,22 @@ export default function StocktakePage() {
     setReasons((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !done(Number(id)))))
     setFailed(errors)
     setSaving(false)
-    setLedgerVersion((v) => v + 1)
     void inv.afterStockChange()
-    corrections.refreshSoon()   // 실사 보정 제안은 서버가 따로 계산 → 잠시 뒤 다시 불러옴
+    corrections.refreshSoon() // 실사 보정 제안은 서버가 따로 계산 → 잠시 뒤 다시 불러옴
     const failCount = Object.keys(errors).length
     const parts = [changed && `${changed}개 보정`, same && `${same}개 차이 없음 기록`, failCount && `${failCount}개 실패`].filter(Boolean)
     setToast(parts.join(' · ') || '저장할 게 없어요')
   }
 
-  const header = (
-    <PageHeader title="실사 보정" description="실제로 세어 본 수량을 입력하면 장부와의 차이를 원장에 기록해요">
-      <SegmentTabs items={INVENTORY_TABS} />
-      {(isApi || source === 'mock') && (
-        <Button
-          disabled={filled.length === 0 || missingReason || saving}
-          title={missingReason ? '수량을 적은 재료마다 사유를 골라 주세요' : undefined}
-          onClick={() => void save()}
-        >
-          {saving ? '저장 중…' : '보정 저장'}
-        </Button>
-      )}
-    </PageHeader>
-  )
+  const header = <PageHeader title="실사 보정" description="세어 본 재료만 수량을 적으면 돼요. 장부와의 차이를 원장에 기록해요" />
 
-  if (source === 'loading') return <div className="page">{header}<p className="muted">재고를 불러오는 중이에요</p></div>
+  if (source === 'loading')
+    return (
+      <div className="page">
+        {header}
+        <p className="muted">재고를 불러오는 중이에요</p>
+      </div>
+    )
   if (source === 'not-subscribed' || source === 'error')
     return (
       <div className="page">
@@ -156,6 +135,33 @@ export default function StocktakePage() {
               </tbody>
             </table>
           )}
+          {ingredients.length > 0 && (
+            <div
+              className="soft-row"
+              style={{
+                position: 'sticky',
+                bottom: 0,
+                margin: '8px 0 12px',
+                boxShadow: '0 -6px 12px rgba(255,255,255,0.9)',
+              }}
+            >
+              <div>
+                <b>
+                  센 재료 {filled.length} / {ingredients.length}
+                </b>
+                <p className="muted">
+                  {filled.length === 0
+                    ? '안 센 재료는 비워 두면 그대로예요'
+                    : missingReason
+                      ? `사유를 안 고른 재료가 ${noReason}개 있어요`
+                      : '저장하면 차이만큼 재고가 맞춰져요'}
+                </p>
+              </div>
+              <Button disabled={filled.length === 0 || missingReason || saving} onClick={() => void save()}>
+                {saving ? '저장 중…' : filled.length ? `${filled.length}개 보정 저장` : '보정 저장'}
+              </Button>
+            </div>
+          )}
         </section>
         <aside className="col w-380">
           {isApi &&
@@ -200,77 +206,12 @@ export default function StocktakePage() {
             </section>
           )}
           {isApi ? (
-            <section className="card grow">
-              <h3>재고 원장</h3>
-              <div className="ledger-filters">
-                <select
-                  className="input"
-                  aria-label="재료"
-                  value={filter.ingredientId ?? ''}
-                  onChange={(e) => setFilter({ ...filter, ingredientId: e.target.value ? Number(e.target.value) : undefined })}
-                >
-                  <option value="">모든 재료</option>
-                  {ingredients.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="input"
-                  aria-label="종류"
-                  value={filter.type ?? ''}
-                  onChange={(e) => setFilter({ ...filter, type: (e.target.value || undefined) as LedgerType | undefined })}
-                >
-                  <option value="">모든 종류</option>
-                  {LEDGER_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  className="input"
-                  type="date"
-                  aria-label="시작일"
-                  max={filter.to}
-                  value={filter.from ?? ''}
-                  onChange={(e) => setFilter({ ...filter, from: e.target.value || undefined })}
-                />
-                <input
-                  className="input"
-                  type="date"
-                  aria-label="종료일"
-                  min={filter.from}
-                  value={filter.to ?? ''}
-                  onChange={(e) => setFilter({ ...filter, to: e.target.value || undefined })}
-                />
-              </div>
-              {ledger.error && <p className="error-text">{ledger.error}</p>}
-              {!ledger.loading && !ledger.error && ledger.items.length === 0 && <p className="muted">기록이 없어요</p>}
-              <ul className="ledger">
-                {ledger.items.map((e) => (
-                  <li key={e.ledgerId} className="ledger-entry">
-                    <div className="ledger-main">
-                      <span className="grow">
-                        <b>{e.ingredientName}</b> · {e.typeLabel}
-                        {e.reasonLabel ? ` (${e.reasonLabel})` : ''}
-                      </span>
-                      <b className={e.delta > 0 ? 'text-good' : e.delta < 0 ? 'text-danger' : 'muted'}>{signed(e.delta, e.unit)}</b>
-                    </div>
-                    <div className="ledger-sub muted">
-                      <span className="grow">{formatDateTime(e.createdAt)}</span>
-                      <span>남은 수량 {formatQty(e.stockAfter, e.unit)}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {ledger.loading && <p className="muted">불러오는 중이에요</p>}
-              {ledger.hasMore && !ledger.loading && (
-                <Button variant="secondary" onClick={() => void ledger.loadMore()}>
-                  더 보기
-                </Button>
-              )}
+            <section className="card">
+              <h3>지난 실사 기록</h3>
+              <p className="muted">저장한 실사는 재고 원장에 "조정"으로 남아요. 언제 얼마나 맞췄는지 거기서 볼 수 있어요.</p>
+              <Link className="text-link small" to="/inventory/ledger">
+                재고 원장 보기 →
+              </Link>
             </section>
           ) : (
             <section className="card grow">
@@ -331,7 +272,7 @@ function StocktakeRow({
             className="input"
             // 서버 수량은 기준 단위(g·ml·개) 정수
             inputMode={isApi ? 'numeric' : 'decimal'}
-            placeholder={String(i.stock)}
+            placeholder="—"
             value={raw}
             onChange={(e) => onCount(e.target.value.replace(isApi ? /[^\d]/g : /[^\d.]/g, ''))}
             aria-label={`${i.name} 실사 수량`}
@@ -343,13 +284,7 @@ function StocktakeRow({
       <td className={loss != null && loss >= 0.04 ? 'text-danger strong' : 'muted'}>{loss == null ? '—' : `${(loss * 100).toFixed(1)}%`}</td>
       {isApi && (
         <td>
-          <select
-            className="input"
-            aria-label={`${i.name} 조정 사유`}
-            value={reason}
-            disabled={raw === ''}
-            onChange={(e) => onReason(e.target.value)}
-          >
+          <select className="input" aria-label={`${i.name} 조정 사유`} value={reason} disabled={raw === ''} onChange={(e) => onReason(e.target.value)}>
             <option value="">사유 선택</option>
             {reasons.map((r) => (
               <option key={r.code} value={r.code}>
@@ -365,15 +300,7 @@ function StocktakeRow({
 
 // 실사 보정 제안 카드 (DUDU-65): "카페 라떼 · 우유 220ml → 237ml"
 //  근거: 최근 실사들로 보면 레시피보다 약 (k−1)% 더(덜) 쓰이고 있음, 흔들림 ±sd
-function CorrectionCard({
-  c,
-  busy,
-  onRespond,
-}: {
-  c: CorrectionSuggestion
-  busy: boolean
-  onRespond: (action: 'apply' | 'dismiss') => void
-}) {
+function CorrectionCard({ c, busy, onRespond }: { c: CorrectionSuggestion; busy: boolean; onRespond: (action: 'apply' | 'dismiss') => void }) {
   const pct = (x: number) => `${Math.abs(x * 100).toFixed(1)}%`
   const more = c.k >= 1
   return (
@@ -383,8 +310,8 @@ function CorrectionCard({
         {c.menuName ?? '메뉴'} · {c.ingredientName} {formatQty(c.recipeQty, c.unit)} → {formatQty(c.newQty, c.unit)}
       </h3>
       <p>
-        실사 {c.intervalCount}번을 보면 레시피보다 약 {pct(c.k - 1)} {more ? '더' : '덜'} 쓰이고 있어요 (흔들림 ±{pct(c.sd)}).
-        바꾸면 장부와 실제 재고가 더 잘 맞아요.
+        실사 {c.intervalCount}번을 보면 레시피보다 약 {pct(c.k - 1)} {more ? '더' : '덜'} 쓰이고 있어요 (흔들림 ±{pct(c.sd)}). 바꾸면 장부와 실제 재고가 더 잘
+        맞아요.
       </p>
       <div className="button-row">
         <Button variant="secondary" className="btn-md grow" disabled={busy} onClick={() => onRespond('dismiss')}>

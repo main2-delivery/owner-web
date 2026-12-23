@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
-import SegmentTabs from '../../components/common/SegmentTabs'
 import FilterChips from '../../components/common/FilterChips'
 import Button from '../../components/common/Button'
 import Modal from '../../components/common/Modal'
 import StatusChip from '../../components/common/StatusChip'
-import { INVENTORY_TABS } from '../../constants/sales'
 import { useInventory } from '../../hooks/inventory/useInventory'
 import { useLedgerPeriod } from '../../hooks/inventory/useLedgerPeriod'
 import { orderApi, type OwnerOrderResponse } from '../../api/order/orderApi'
@@ -47,9 +45,9 @@ const signed = (delta: number, unit: string) => (delta === 0 ? `±0${unit}` : `$
 export default function LedgerPage() {
   const inv = useInventory()
   const isApi = inv.source === 'api'
-  const [range, setRange] = useState<Range>('TODAY')
-  const [from, setFrom] = useState(() => rangeOf('TODAY').from)
-  const [to, setTo] = useState(() => rangeOf('TODAY').to)
+  const [range, setRange] = useState<Range>('WEEK')
+  const [from, setFrom] = useState(() => rangeOf('WEEK').from)
+  const [to, setTo] = useState(() => rangeOf('WEEK').to)
   const [ingredientId, setIngredientId] = useState<number | undefined>()
   const [type, setType] = useState<LedgerType | undefined>()
   const badRange = !from || !to || from > to
@@ -96,7 +94,6 @@ export default function LedgerPage() {
 
   const header = (
     <PageHeader title="재고 원장" description="기간 안에 재고가 늘고 줄어든 기록을 모두 보여 줘요. 재료를 고르면 기초·기말 재고도 함께 보여요">
-      <SegmentTabs items={INVENTORY_TABS} />
       {isApi && (
         <Button variant="secondary" disabled={ledger.items.length === 0 || ledger.loading} onClick={exportCsv}>
           엑셀로 내보내기
