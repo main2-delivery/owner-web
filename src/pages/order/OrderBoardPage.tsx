@@ -7,15 +7,30 @@ import Toast from '../../components/common/Toast'
 import { useOrderBoard } from '../../hooks/order/useOrderBoard'
 import { useStoreOpen } from '../../hooks/store/useStoreOpen'
 import { ACCEPT_DELAY_MINUTES, BUSY_PENDING_COUNT, ORDERS_PER_MINUTE_LIMIT, ORDER_TABS } from '../../constants/order'
-import { recommendCookMinutes } from '../../utils/cookTime'
+import { cookRecommendation } from '../../utils/cookTime'
+import { useKitchenMode } from '../../hooks/store/useKitchenMode'
+import type { KitchenMode } from '../../api/kitchen/kitchenApi'
 import { apiErrorMessage } from '../../utils/apiError'
 
 // OWN-02 ~ OWN-11, OWN-24: 주문판 한 화면에서 접수 → 조리 완료까지 처리한다 (DUDU-34·51)
 // 상단 바·내비 바·로그아웃은 OwnerLayout 이 그린다
+// 주방 모드 선택 (DUDU-119)
+const KITCHEN_MODES: { mode: KitchenMode; label: string; help: string }[] = [
+  { mode: 'MANUAL', label: '기본', help: '추천 시간만 보여 주고 직접 접수해요' },
+  { mode: 'AUTO', label: '자동 접수', help: '예측 60분 이하 주문은 5초 뒤 자동 접수, 넘으면 직접 확인해요' },
+  { mode: 'BUSY', label: '바쁨', help: '넉넉한 시간(P75)으로 5초 뒤 자동 접수, 주문 폭주는 10초 뒤 자동 거절해요' },
+]
+const MODE_DONE: Record<KitchenMode, string> = {
+  MANUAL: '기본 모드 · 직접 접수해요',
+  AUTO: '자동 접수 모드 · 60분 이하 주문은 5초 뒤 자동 접수해요',
+  BUSY: '바쁨 모드 · 주문 폭주는 10초 뒤 자동 거절해요',
+}
+
 export default function OrderBoardPage() {
   const board = useOrderBoard()
   const { actions, selectedOrder } = board
   const { isOpen, setIsOpen } = useStoreOpen()
+  const kitchen = useKitchenMode()
 
   // 새 주문 팝업·알림음은 모든 화면 공통(components/order/OrderAlertCenter, DUDU-96)
   const [rejectTargetId, setRejectTargetId] = useState<number | null>(null)
@@ -63,6 +78,14 @@ export default function OrderBoardPage() {
       board.follow(id, 'REJECTED')
     }, '주문을 거절했어요')
   }
+  // 주방 모드 (DUDU-119): 기본 / 자동 접수 / 바쁨
+  const changeMode = (next: KitchenMode) => {
+    if (next === kitchen.mode) return
+    void run(async () => {
+      const res = await kitchen.change(next)
+      if (res && res.scheduledCount > 0) setTimeout(() => setToast(`대기 주문 ${res.scheduledCount}건을 자동 처리해요`), 0)
+    }, MODE_DONE[next])
+  }
   const finishCooking = (id: number) =>
     run(async () => {
       await actions.finishCooking(id)
@@ -92,6 +115,22 @@ export default function OrderBoardPage() {
             <span className="muted">
               {today} · {activeTab.label} {board.visibleOrders.length}건
             </span>
+            <div className="kitchen-mode" role="radiogroup" aria-label="주방 모드">
+              {KITCHEN_MODES.map((m) => (
+                <button
+                  key={m.mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={kitchen.mode === m.mode}
+                  className={kitchen.mode === m.mode ? 'is-on' : undefined}
+                  title={m.help}
+                  disabled={busy || kitchen.changing}
+                  onClick={() => changeMode(m.mode)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </header>
           <StatusTabs active={board.tab} counts={board.counts} onChange={board.setTab} />
           {board.pendingOrders.length >= BUSY_PENDING_COUNT && (
@@ -110,7 +149,7 @@ export default function OrderBoardPage() {
                 key={o.id}
                 order={o}
                 expanded={selectedOrder?.id === o.id}
-                recommendation={o.status === 'PENDING' ? recommendCookMinutes(o, queued) : null}
+                recommendation={o.status === 'PENDING' ? cookRecommendation(o, queued) : null}
                 busy={busy}
                 onToggle={() => board.setSelectedId(selectedOrder?.id === o.id ? null : o.id)}
                 onAccept={(m) => void accept(o.id, m)}

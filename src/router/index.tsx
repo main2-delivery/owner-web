@@ -22,6 +22,12 @@ import RecipesPage from '../pages/inventory/RecipesPage'
 import StoreInfoPage from '../pages/store/StoreInfoPage'
 import StoreApplyPage from '../pages/store/StoreApplyPage'
 import BusinessHoursPage from '../pages/store/BusinessHoursPage'
+import RequireAdmin from '../components/auth/RequireAdmin'
+import AdminLayout from '../components/admin/AdminLayout'
+import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
+import AdminControlPage from '../pages/admin/AdminControlPage'
+import AdminActivityLogPage from '../pages/admin/AdminActivityLogPage'
+import AdminMonitoringPage from '../pages/admin/AdminMonitoringPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/login" replace /> },
@@ -55,6 +61,21 @@ export const router = createBrowserRouter([
           { path: '/store', element: <StoreInfoPage /> },
           { path: '/store/apply', element: <StoreApplyPage /> },
           { path: '/store/hours', element: <BusinessHoursPage /> },
+        ],
+      },
+      {
+        // 관리자 화면 (DUDU-53). 관리자가 아니면 /orders 로, 업주 화면과 다른 틀(AdminLayout)
+        element: <RequireAdmin />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              { path: '/admin', element: <AdminDashboardPage /> },
+              { path: '/admin/control', element: <AdminControlPage /> },
+              { path: '/admin/logs', element: <AdminActivityLogPage /> },
+              { path: '/admin/monitoring', element: <AdminMonitoringPage /> },
+            ],
+          },
         ],
       },
     ],

@@ -2,9 +2,11 @@ import type { Order } from '../../types/order'
 import { useState } from 'react'
 import { STATUS_LABEL, COOK_MINUTES, toCookMinutesStep } from '../../constants/order'
 import CookMinutesSlider from './CookMinutesSlider'
+import CookCountdown from './CookCountdown'
 import { formatWon } from '../../utils/format'
 import { printTicket } from '../../utils/printTicket'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
+import { useAutoAction } from '../../hooks/order/useAutoAction'
 
 interface Props {
   order: Order
@@ -20,6 +22,7 @@ interface Props {
 // 주문판 한 줄 카드 (리디자인): 왼쪽 시각·상태 / 가운데 메뉴·주소 / 오른쪽 버튼
 export default function OrderCard({ order, expanded, recommendation, busy, onToggle, ...on }: Props) {
   const pending = order.status === 'PENDING'
+  const { countdown } = useAutoAction(order)
   const cooking = order.status === 'ACCEPTED' || order.status === 'COOKING'
   const menuCount = order.items.reduce((n, i) => n + i.quantity, 0)
   const hasRequest = Boolean(order.storeRequest || order.deliveryRequest)
@@ -47,6 +50,13 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
               </span>
               <span className="pill pill-green">{order.paymentMethod}</span>
               {hasRequest && <span className="pill pill-orange">요청 있음</span>}
+              {order.autoAccepted && <span className="pill pill-solid-blue">자동 접수</span>}
+              {countdown && (
+                <span className={`pill ${countdown.kind === 'REJECT' ? 'pill-red' : 'pill-yellow'}`}>
+                  {countdown.seconds}초 후 자동 {countdown.kind === 'REJECT' ? '거절' : '접수'}
+                </span>
+              )}
+              {pending && !countdown && order.recommend?.decision === 'REVIEW' && <span className="pill pill-yellow">60분 초과 · 직접 확인</span>}
             </div>
             <p className="order-items">{order.items.map((i) => `${i.name} ${i.quantity}`).join(' / ')}</p>
             <p className="order-addr">
@@ -72,6 +82,7 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
               <div className="act act-info">
                 <span>조리 중</span>
                 <b>{order.cookMinutes != null ? `${order.cookMinutes}분` : '—'}</b>
+                {order.readyAt && <CookCountdown readyAt={order.readyAt} />}
               </div>
               <button className="act act-primary" disabled={busy} onClick={on.onFinishCooking}>
                 조리 완료
