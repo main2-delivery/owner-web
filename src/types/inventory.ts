@@ -92,12 +92,22 @@ export interface LedgerItem {
   stockAfter: number // 이 기록 직후 수량
   reason: string | null // 조정일 때만
   reasonLabel: string | null
+  inboundId: number | null // 입고 줄이면 입고 번호
+  orderId: number | null // 주문 차감·복원 줄이면 주문 번호
   createdAt: string // 2026-12-13T14:26:00
 }
 
 export interface LedgerPage {
   items: LedgerItem[]
   nextCursor: number | null // 다음 요청의 before. null 이면 끝
+}
+
+// 기간 원장 (원장 탭): 기간 안 전부(오래된 순, 최대 500줄). 재료를 골랐을 때만 기초·기말이 온다
+export interface LedgerPeriod {
+  opening: number | null // 기초: 기간 시작 직전 재고
+  closing: number | null // 기말: 기간 끝 시점 재고
+  items: LedgerItem[]
+  truncated: boolean // 500줄을 넘어 잘렸으면 true
 }
 
 export interface LedgerFilter {
@@ -342,4 +352,25 @@ export interface MenuRecipe {
 // 통째로 저장: 보낸 목록이 새 레시피 (최대 50줄, 같은 재료 두 줄이면 400)
 export interface RecipeUpdateRequest {
   items: { ingredientId: number; quantity: number }[]
+}
+
+// 실사 보정 제안 (DUDU-65). 실사를 저장하면 잠시 뒤 서버가 계산해서 만든다
+//  예) 카페 라떼 · 우유 220ml → 237ml (+7.7%): 최근 실사들로 보면 레시피보다 약 k 배(±sd) 쓰이고 있음
+export interface CorrectionSuggestion {
+  suggestionId: number
+  ingredientId: number
+  ingredientName: string
+  unit: string
+  menuId: number
+  menuName: string | null
+  recipeQty: number
+  newQty: number
+  changePercent: number
+  k: number // 지금 레시피 대비 실제 사용 배수
+  sd: number // k 의 흔들림
+  kCommon: number // 재료 공통값
+  wastePerDay: number // 메뉴와 상관없이 하루에 빠지는 양
+  intervalCount: number // 계산에 쓴 실사 구간 수
+  computedAt: string
+  status: 'PENDING' | 'APPLIED' | 'DISMISSED' | 'SUPERSEDED' | 'NONE'
 }

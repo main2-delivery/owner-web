@@ -5,6 +5,9 @@ import TextField from '../../components/common/TextField'
 import { checkLogin, homePath, login, useAuth } from '../../hooks/auth/useAuth'
 import { serverFieldErrors } from '../../utils/authForm'
 
+// 시연용 계정: 시연·둘러보기에서 아이디·비밀번호를 치지 않고 바로 들어간다. 백엔드에 이미 있는 테스트 계정
+const DEMO_ACCOUNT = { loginId: 'owner0010', password: 'test1234!' }
+
 // OWN-01: 로그인 (DUDU-74). 성공하면 서버가 HttpOnly 쿠키로 토큰을 내려 주고, 보던 화면(없으면 주문판)으로 간다
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -26,13 +29,11 @@ export default function LoginPage() {
 
   const filled = loginId.trim() !== '' && password !== ''
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!filled || submitting) return
+  const doLogin = async (req: { loginId: string; password: string }) => {
     setSubmitting(true)
     setError(null)
     try {
-      const me = await login({ loginId: loginId.trim(), password })
+      const me = await login(req)
       navigate(from ?? homePath(me), { replace: true })
     } catch (err) {
       const errors = serverFieldErrors(err)
@@ -41,6 +42,12 @@ export default function LoginPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!filled || submitting) return
+    void doLogin({ loginId: loginId.trim(), password })
   }
 
   if (status === 'in' && owner) return <Navigate to={from ?? homePath(owner)} replace />
@@ -82,6 +89,9 @@ export default function LoginPage() {
 
         <Button block type="submit" variant={filled ? 'primary' : 'secondary'} disabled={submitting}>
           {submitting ? '로그인 중…' : '로그인'}
+        </Button>
+        <Button block type="button" variant="outline" disabled={submitting} onClick={() => void doLogin(DEMO_ACCOUNT)}>
+          시연용 계정으로 둘러보기
         </Button>
         <p className="login-switch muted">
           아직 계정이 없나요? <Link to="/signup">회원가입</Link>

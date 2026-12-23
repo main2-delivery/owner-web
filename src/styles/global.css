@@ -771,3 +771,11 @@ body { background: #f4efec; font-size: 14px; }
 .cooking-model-status.is-active { background: #e6f6ec; color: #1a7f45; }
 .cooking-model-status.is-rejected { background: #f3f3f3; color: #666; }
 .cooking-model-status.is-retired { background: #eef2ff; color: #4a5bd1; }
+
+/* 재고 원장 탭: 기간 안 전부를 한 표에, 표 안에서 스크롤 (머리줄 고정) */
+.ledger-scroll { max-height: calc(100vh - 340px); min-height: 240px; overflow: auto; }
+.ledger-scroll .table thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.ledger-balance td { background: var(--bg-soft); font-weight: 700; }
+.ledger-summary { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.ledger-filters.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+@media (max-width: 720px) { .ledger-filters.wide { grid-template-columns: 1fr 1fr; } }
