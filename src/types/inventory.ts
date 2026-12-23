@@ -332,6 +332,7 @@ export interface StoreMenu {
   menuId: number
   name: string
   price: number | null
+  recipeCount: number // 레시피에 넣은 재료 수. 0 이면 팔아도 재고가 안 빠짐
 }
 
 // 메뉴 1개를 만들 때 쓰는 재료 양 (기준 단위 g·ml·개 정수)

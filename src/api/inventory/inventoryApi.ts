@@ -83,4 +83,10 @@ export const inventoryApi = {
   // 항목 삭제: 재료 표의 칸과 그 안의 값이 모두 지워진다 (되돌릴 수 없음)
   deleteCustomColumn: (storeId: number, customColumnId: number) =>
     client.delete<ApiResponse<null>>(`${base(storeId)}/custom-columns/${customColumnId}`).then(() => undefined),
+
+  // 오늘 주문 차감 요약: 재료가 빠진 주문 수, 재료 번호 → 오늘 쓴 양 (차감 − 되돌림)
+  getTodayUsage: (storeId: number) =>
+    client
+      .get<ApiResponse<{ orderCount: number; used: Record<string, number> }>>(`${base(storeId)}/ledger/today`)
+      .then((r) => r.data.data),
 }

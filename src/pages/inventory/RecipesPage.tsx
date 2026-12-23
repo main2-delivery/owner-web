@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
-import SegmentTabs from '../../components/common/SegmentTabs'
 import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import TextField from '../../components/common/TextField'
 import Toast from '../../components/common/Toast'
-import { INVENTORY_TABS } from '../../constants/sales'
+import FilterChips from '../../components/common/FilterChips'
 import { useInventory } from '../../hooks/inventory/useInventory'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
 import { recipeApi } from '../../api/inventory/recipeApi'
@@ -25,7 +24,11 @@ interface Line {
 const MAX_LINES = 50
 let nextKey = 1
 const toLines = (recipe: MenuRecipe): Line[] =>
-  recipe.items.map((it) => ({ key: nextKey++, ingredientId: it.ingredientId, quantity: String(it.quantity) }))
+  recipe.items.map((it) => ({
+    key: nextKey++,
+    ingredientId: it.ingredientId,
+    quantity: String(it.quantity),
+  }))
 // 저장된 레시피와 같은지 비교하는 모양 (줄 순서는 무시)
 const signature = (lines: { ingredientId: number | ''; quantity: string | number }[]) =>
   lines
@@ -53,6 +56,7 @@ export default function RecipesPage() {
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
   const requested = useRef<number | null>(null)
+  const [onlyMissing, setOnlyMissing] = useState<'ALL' | 'MISSING'>('ALL')
 
   useEffect(() => {
     if (!isApi) return
@@ -104,7 +108,6 @@ export default function RecipesPage() {
 
   const header = (
     <PageHeader title="레시피" description="메뉴 1개에 재료를 얼마나 쓰는지 적어 두면, 주문이 접수될 때 재고가 자동으로 빠져요">
-      <SegmentTabs items={INVENTORY_TABS} />
       {isApi && (
         <Button variant="secondary" onClick={sync} disabled={syncing}>
           {syncing ? '불러오는 중…' : '메뉴 다시 불러오기'}
@@ -113,7 +116,16 @@ export default function RecipesPage() {
     </PageHeader>
   )
 
-  if (!isApi) return <div className="page">{header}<ServerOnlyNotice source={inv.source} error={inv.error} /></div>
+  if (!isApi)
+    return (
+      <div className="page">
+        {header}
+        <ServerOnlyNotice source={inv.source} error={inv.error} />
+      </div>
+    )
+
+  const missingCount = menus.filter((m) => m.recipeCount === 0).length
+  const shownMenus = onlyMissing === 'MISSING' ? menus.filter((m) => m.recipeCount === 0 || m.menuId === selectedMenuId) : menus
 
   const setLine = (key: number, patch: Partial<Line>) => setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)))
   const picked = lines.map((l) => l.ingredientId).filter((id) => id !== '')
@@ -138,10 +150,14 @@ export default function RecipesPage() {
     setSaveError(null)
     try {
       const saved = await recipeApi.saveRecipe(store.storeId, selected.menuId, {
-        items: lines.map((l) => ({ ingredientId: Number(l.ingredientId), quantity: Number(l.quantity) })),
+        items: lines.map((l) => ({
+          ingredientId: Number(l.ingredientId),
+          quantity: Number(l.quantity),
+        })),
       })
       setRecipe(saved)
       setLines(toLines(saved))
+      setMenus((prev) => prev.map((m) => (m.menuId === saved.menuId ? { ...m, recipeCount: saved.items.length } : m)))
       setToast(saved.items.length ? `'${saved.menuName}' 레시피를 저장했어요` : `'${saved.menuName}' 레시피를 비웠어요`)
     } catch (e) {
       setSaveError(apiErrorMessage(e, '저장하지 못했어요. 잠시 후 다시 시도해 주세요'))
@@ -167,35 +183,52 @@ export default function RecipesPage() {
               </Link>
             </div>
           ) : (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>메뉴</th>
-                  <th>가격</th>
-                </tr>
-              </thead>
-              <tbody>
-                {menusLoading && (
+            <>
+              <div className="inline" style={{ padding: '10px 0 4px' }}>
+                <span className="grow muted">
+                  {missingCount > 0 ? (
+                    <span className="text-danger">레시피가 없는 메뉴 {missingCount}개 · 팔아도 재고가 안 빠져요</span>
+                  ) : (
+                    menus.length > 0 && '모든 메뉴에 레시피가 있어요'
+                  )}
+                </span>
+                <FilterChips
+                  options={[
+                    { value: 'ALL', label: `전체 ${menus.length}` },
+                    { value: 'MISSING', label: `레시피 없음 ${missingCount}` },
+                  ]}
+                  value={onlyMissing}
+                  onChange={setOnlyMissing}
+                />
+              </div>
+              <table className="table">
+                <thead>
                   <tr>
-                    <td colSpan={2} className="muted">
-                      메뉴를 불러오는 중이에요
-                    </td>
+                    <th>메뉴</th>
+                    <th>레시피</th>
+                    <th>가격</th>
                   </tr>
-                )}
-                {menus.map((m) => (
-                  <tr
-                    key={m.menuId}
-                    className={`clickable${m.menuId === selectedMenuId ? ' is-selected' : ''}`}
-                    onClick={() => choose(m.menuId)}
-                  >
-                    <td>
-                      <b>{m.name}</b>
-                    </td>
-                    <td className="price">{m.price != null ? formatWon(m.price) : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {menusLoading && (
+                    <tr>
+                      <td colSpan={3} className="muted">
+                        메뉴를 불러오는 중이에요
+                      </td>
+                    </tr>
+                  )}
+                  {shownMenus.map((m) => (
+                    <tr key={m.menuId} className={`clickable${m.menuId === selectedMenuId ? ' is-selected' : ''}`} onClick={() => choose(m.menuId)}>
+                      <td>
+                        <b>{m.name}</b>
+                      </td>
+                      <td>{m.recipeCount > 0 ? <span className="muted">재료 {m.recipeCount}개</span> : <Pill tone="red">레시피 없음</Pill>}</td>
+                      <td className="price">{m.price != null ? formatWon(m.price) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
           )}
         </section>
         {selected && (
@@ -211,9 +244,7 @@ export default function RecipesPage() {
               {recipe && (
                 <>
                   <div className="line-editor">
-                    {lines.length === 0 && (
-                      <p className="muted">아직 재료가 없어요. 레시피가 없으면 주문이 들어와도 재고를 빼지 않아요.</p>
-                    )}
+                    {lines.length === 0 && <p className="muted">아직 재료가 없어요. 레시피가 없으면 주문이 들어와도 재고를 빼지 않아요.</p>}
                     {lines.map((l) => {
                       const ing = inv.byId(Number(l.ingredientId))
                       return (
@@ -222,7 +253,11 @@ export default function RecipesPage() {
                             className="input"
                             aria-label="재료"
                             value={l.ingredientId}
-                            onChange={(e) => setLine(l.key, { ingredientId: e.target.value ? Number(e.target.value) : '' })}
+                            onChange={(e) =>
+                              setLine(l.key, {
+                                ingredientId: e.target.value ? Number(e.target.value) : '',
+                              })
+                            }
                           >
                             <option value="">재료 선택</option>
                             {inv.ingredients.map((i) => (
@@ -236,7 +271,11 @@ export default function RecipesPage() {
                             suffix={ing?.unit ?? ''}
                             inputMode="numeric"
                             value={l.quantity}
-                            onChange={(e) => setLine(l.key, { quantity: digits(e.target.value) })}
+                            onChange={(e) =>
+                              setLine(l.key, {
+                                quantity: digits(e.target.value),
+                              })
+                            }
                           />
                           <button
                             type="button"
@@ -259,7 +298,11 @@ export default function RecipesPage() {
                     </button>
                     {inv.ingredients.length === 0 && (
                       <p className="muted">
-                        먼저 <Link className="text-link" to="/inventory">재고 현황</Link>에서 재료를 등록해 주세요
+                        먼저{' '}
+                        <Link className="text-link" to="/inventory">
+                          재고 현황
+                        </Link>
+                        에서 재료를 등록해 주세요
                       </p>
                     )}
                   </div>
@@ -299,7 +342,11 @@ export default function RecipesPage() {
                   )
                 })}
                 <p className="muted">
-                  재고가 모자라도 주문은 받아요. 이때 재고가 마이너스로 보이니 <Link className="text-link" to="/inventory/stocktake">실사 보정</Link>으로 맞춰 주세요.
+                  재고가 모자라도 주문은 받아요. 이때 재고가 마이너스로 보이니{' '}
+                  <Link className="text-link" to="/inventory/stocktake">
+                    실사 보정
+                  </Link>
+                  으로 맞춰 주세요.
                 </p>
               </section>
             )}
