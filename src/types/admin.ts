@@ -15,27 +15,27 @@ export interface DashboardSummary {
   settledCount: number // 수수료 수익에 들어간 배달 완료 건수
   deliveryCounts: Record<string, number> // WAITING / ASSIGNED / DELIVERING / DELIVERED
   avgDeliveryMinutes: number | null // 로봇 배정 → 배달 완료 평균
-  robotCounts: Record<string, number> // 지금 기준 IDLE / DELIVERING / MAINTENANCE
+  robotCounts: Record<string, number> // 지금 기준 IDLE / DELIVERING / MAINTENANCE / RETURNING / CHARGING
 }
 
 export interface AdminRobot {
   robotId: number
   name: string
-  type: 'SIDEWALK' | 'ROAD'
-  status: 'IDLE' | 'DELIVERING' | 'MAINTENANCE'
+  status: 'IDLE' | 'DELIVERING' | 'MAINTENANCE' | 'RETURNING' | 'CHARGING' // 복귀 중·충전 중 (DUDU-128)
   lat: number
   lng: number
   battery: number
 }
 
 // 실시간 로봇 위치 (SSE robot-location). 배달 서버가 Redis 로 1초마다 발행하는 RobotLocation 그대로
+// 거점 복귀 중(TO_HUB, DUDU-128)이면 주문이 없어서 orderId 가 null, 남은 시간·거리는 거점까지
 export interface RobotLocation {
-  orderId: number
+  orderId: number | null
   robotId: number
   robotName: string
   lat: number
   lng: number
-  phase: 'TO_STORE' | 'TO_CUSTOMER' // 가게로 가는 중 / 고객에게 가는 중
+  phase: 'TO_STORE' | 'TO_CUSTOMER' | 'TO_HUB' // 가게로 / 고객에게 / 거점으로 가는 중
   remainingSeconds: number // 고객 집 도착까지 남은 시간(초, 시연 배속 기준)
   routeRemainingMeters: number
   straightRemainingMeters: number
@@ -71,6 +71,14 @@ export interface Metric {
   unit: string
   stepSeconds: number
   series: MetricSeries[]
+}
+
+// 날씨 (GET/PUT /weather, DUDU-127)
+export interface WeatherStatus {
+  weather: string // 지금 적용 중 CLEAR / RAIN / SNOW / STORM
+  auto: boolean // true: 기상청 실황을 따름 / false: 관리자가 고른 값
+  observed: string | null // 마지막으로 받은 실제 날씨 (키가 없거나 못 받았으면 null)
+  observedAt: string | null
 }
 
 export interface DispatchMethodStat {

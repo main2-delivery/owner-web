@@ -507,6 +507,10 @@ body { background: #f4efec; font-size: 14px; }
 .open-pill.on { color: var(--green); }
 .open-pill.off { color: var(--text-muted); }
 .open-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+/* 시연 배속 (DUDU-58): 켜져 있을 때 눈에 띄게 (실제 속도로 착각하지 않게) */
+.sim-pill { color: #fff; background: var(--primary); border-color: var(--primary); font-weight: 700; }
+.cook-countdown { font-size: 11px; font-weight: 700; }
+.cook-countdown.over { color: var(--danger, #d33); }
 .closure-pill { color: var(--danger); border-color: var(--danger-weak); background: var(--danger-weak); text-decoration: none; font-weight: 700; }
 
 /* 본문: 왼쪽 아이콘 메뉴 + 둥근 흰 화면 */
@@ -711,6 +715,8 @@ body { background: #f4efec; font-size: 14px; }
 .robot-pin.idle { background: var(--green); }
 .robot-pin.delivering { background: var(--primary); }
 .robot-pin.maintenance { background: var(--text-muted); }
+.robot-pin.returning { background: var(--blue); }   /* 거점 복귀 중 (DUDU-128) */
+.robot-pin.charging { background: var(--yellow); }  /* 거점 충전 중 */
 .robot-pin.selected { outline: 3px solid var(--blue); transform: scale(1.12); }
 .robot-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; }
 .robot-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 10px 12px; border-radius: 10px;
@@ -732,3 +738,44 @@ body { background: #f4efec; font-size: 14px; }
   color: var(--text); white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
 .robot-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
 .admin-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+
+/* 바쁨 모드 스위치 (DUDU-119) */
+.kitchen-mode { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+.kitchen-mode button { border: 0; background: none; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+.kitchen-mode button.is-on { background: var(--primary-btn); color: #fff; }
+.kitchen-mode button:disabled { cursor: default; opacity: .6; }
+.kitchen-mode button:focus-visible { outline: 2px solid var(--primary-btn); outline-offset: 1px; }
+
+/* 자동 접수·거절 카운트다운 (DUDU-118·119): 새 주문 팝업 맨 위 */
+.auto-accept-bar { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--notice); }
+.auto-accept-bar p { margin: 0; font-size: 14px; color: var(--text); }
+.auto-accept-bar b { color: var(--primary-btn); }
+.auto-accept-track { display: block; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .08); overflow: hidden; }
+.auto-accept-track span { display: block; height: 100%; background: var(--primary-btn); transform-origin: left; transition: transform .2s linear; }
+
+.auto-accept-bar.is-reject { background: var(--danger-weak); }
+.auto-accept-bar.is-reject b { color: var(--danger); }
+.auto-accept-bar.is-reject .auto-accept-track span { background: var(--danger); }
+.auto-accept-bar.is-review { background: var(--notice); }
+.auto-accept-held { margin: 0; font-size: 13px; }
+
+/* 조리 시간 모델 카드 (DUDU-116, V30) */
+.cooking-model-sources { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.cooking-model-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.cooking-model-source p { margin: 2px 0 0; }
+.cooking-model-source code { font-size: 12px; }
+.cooking-model-done { margin: 4px 0; font-weight: 700; color: var(--primary); }
+.cooking-model-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+.cooking-model-table th, .cooking-model-table td { padding: 4px 2px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.cooking-model-status { padding: 1px 6px; border-radius: 6px; font-weight: 700; }
+.cooking-model-status.is-active { background: #e6f6ec; color: #1a7f45; }
+.cooking-model-status.is-rejected { background: #f3f3f3; color: #666; }
+.cooking-model-status.is-retired { background: #eef2ff; color: #4a5bd1; }
+
+/* 재고 원장 탭: 기간 안 전부를 한 표에, 표 안에서 스크롤 (머리줄 고정) */
+.ledger-scroll { max-height: calc(100vh - 340px); min-height: 240px; overflow: auto; }
+.ledger-scroll .table thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.ledger-balance td { background: var(--bg-soft); font-weight: 700; }
+.ledger-summary { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.ledger-filters.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+@media (max-width: 720px) { .ledger-filters.wide { grid-template-columns: 1fr 1fr; } }

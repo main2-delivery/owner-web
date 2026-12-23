@@ -75,7 +75,7 @@ export default function AdminDashboardPage() {
         <Kpi
           label="로봇 (지금)"
           value={`${robots.DELIVERING ?? 0} / ${robotTotal}대 운행`}
-          note={`대기 ${robots.IDLE ?? 0} · 정비 ${robots.MAINTENANCE ?? 0}`}
+          note={`대기 ${robots.IDLE ?? 0} · 복귀·충전 ${(robots.RETURNING ?? 0) + (robots.CHARGING ?? 0)} · 정비 ${robots.MAINTENANCE ?? 0}`}
         />
       </div>
 

@@ -9,6 +9,7 @@ import type {
   DashboardSummary,
   DateRange,
   DispatchMethodStat,
+  WeatherStatus,
 } from '../../types/admin'
 
 // owner-server 관리자 API (/api/owner/admin, DUDU-53). 관리자가 아니면 서버가 403
@@ -33,4 +34,8 @@ export const adminApi = {
   dispatchStrategy: () => client.get<ApiResponse<string>>('/owner/admin/dispatch/strategy').then((r) => r.data.data),
   changeDispatchStrategy: (method: string) =>
     client.put<ApiResponse<string>>('/owner/admin/dispatch/strategy', null, { params: { method } }).then((r) => r.data.data),
+  // 날씨 (DUDU-127): 배차 방식처럼 배달 서버 설정. weather = CLEAR / RAIN / SNOW / STORM (수동) 또는 AUTO (기상청 실황)
+  weather: () => client.get<ApiResponse<WeatherStatus>>('/owner/admin/weather').then((r) => r.data.data),
+  changeWeather: (weather: string) =>
+    client.put<ApiResponse<WeatherStatus>>('/owner/admin/weather', null, { params: { weather } }).then((r) => r.data.data),
 }
