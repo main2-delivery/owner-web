@@ -715,6 +715,8 @@ body { background: #f4efec; font-size: 14px; }
 .robot-pin.idle { background: var(--green); }
 .robot-pin.delivering { background: var(--primary); }
 .robot-pin.maintenance { background: var(--text-muted); }
+.robot-pin.returning { background: var(--blue); }   /* 거점 복귀 중 (DUDU-128) */
+.robot-pin.charging { background: var(--yellow); }  /* 거점 충전 중 */
 .robot-pin.selected { outline: 3px solid var(--blue); transform: scale(1.12); }
 .robot-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow: auto; }
 .robot-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 10px 12px; border-radius: 10px;
