@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import PageHeader from '../../components/common/PageHeader'
 import PeriodPicker, { presetRange } from '../../components/admin/PeriodPicker'
+import InsightCard from '../../components/admin/InsightCard'
 import { useAdminDashboard } from '../../hooks/admin/useAdminDashboard'
 import { formatWon } from '../../utils/format'
 import {
@@ -22,7 +23,7 @@ function orderBarColor(status: string) {
   return CHART_COLOR.primary
 }
 
-// 관리자 대시보드 (DUDU-53). 기간 고르기 → 숫자 카드 5개 + 주문 상태별 + 고객 행동(일반) + 불만·이탈 신호
+// 관리자 대시보드 (DUDU-53). 오늘 할 일 카드(DUDU-131) + 기간 고르기 → 숫자 카드 5개 + 주문 상태별 + 고객 행동(일반) + 불만·이탈 신호
 export default function AdminDashboardPage() {
   const [range, setRange] = useState<DateRange>(() => presetRange(1))
   const { summary: S, activity, error } = useAdminDashboard(range)
@@ -57,6 +58,9 @@ export default function AdminDashboardPage() {
         <PeriodPicker value={range} onChange={(next) => setRange(next)} />
       </PageHeader>
       {error && <p className="notice">{error}</p>}
+
+      {/* 운영 인사이트 (DUDU-131): 기간 선택과 상관없이 오늘 vs 어제 */}
+      <InsightCard />
 
       {/* 숫자 카드가 5개라 이 화면만 5칸 (업주 오늘 요약과 같은 방식) */}
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
