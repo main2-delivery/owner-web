@@ -13,7 +13,7 @@ interface LiveLocation extends RobotLocation {
 }
 
 export interface ControlRobot extends AdminRobot {
-  live: RobotLocation | null // 배달 중일 때만: 단계·남은 시간
+  live: RobotLocation | null // 배달·거점 복귀 중일 때만: 단계·남은 시간
 }
 
 // 관제 화면: DB 로봇 목록 + 진행 중 배달(5초) + 실시간 위치(SSE 1초) + 로봇별 지나온 길
@@ -35,9 +35,9 @@ export function useRobotControl() {
           setRobots(robotList)
           setDeliveries(deliveryList)
           setError(null)
-          // 배달이 끝난 로봇은 지나온 길을 지움 (다음 배달 때 새로 그림)
+          // 배달·거점 복귀가 끝난 로봇은 지나온 길을 지움 (다음에 움직일 때 새로 그림)
           robotList.forEach((robot) => {
-            if (robot.status !== 'DELIVERING') trailsRef.current.delete(robot.robotId)
+            if (robot.status !== 'DELIVERING' && robot.status !== 'RETURNING') trailsRef.current.delete(robot.robotId)
           })
         })
         .catch((e) => {
