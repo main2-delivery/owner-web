@@ -8,9 +8,10 @@ import Toast from '../../components/common/Toast'
 import { INVENTORY_TABS } from '../../constants/sales'
 import { useInventory } from '../../hooks/inventory/useInventory'
 import { useLedger } from '../../hooks/inventory/useLedger'
+import { useCorrections } from '../../hooks/inventory/useCorrections'
 import { formatDateTime, formatQty } from '../../utils/format'
 import { apiErrorMessage } from '../../utils/apiError'
-import type { Ingredient, LedgerFilter, LedgerType } from '../../types/inventory'
+import type { CorrectionSuggestion, Ingredient, LedgerFilter, LedgerType } from '../../types/inventory'
 
 // 4주 평균 로스율 (서버 계산값, 목업)
 const AVG_LOSS_RATE = 0.06
@@ -27,7 +28,7 @@ const LEDGER_TYPES: { value: LedgerType; label: string }[] = [
 const signed = (delta: number, unit: string) => (delta === 0 ? `±0${unit}` : `${delta > 0 ? '+' : '−'}${formatQty(Math.abs(delta), unit)}`)
 
 // OWN-22: 실사 보정. 세어 본 수량을 저장하면 재고 원장에 조정 기록이 남는다 (DUDU-36, 65).
-// 서버 연동: 조정(실제 수량 + 사유, 차이는 서버 계산) · 원장 이력. 로스율 레시피 보정 제안은 레시피 API 전이라 목업에서만
+// 서버 연동: 조정(실제 수량 + 사유, 차이는 서버 계산) · 원장 이력 · 레시피 보정 제안(실사 저장 뒤 서버가 계산, 잠시 뒤 나타남)
 export default function StocktakePage() {
   const inv = useInventory()
   const { source, ingredients, recipe, byId, adjustReasons } = inv
@@ -42,6 +43,7 @@ export default function StocktakePage() {
   const [filter, setFilter] = useState<LedgerFilter>({})
   const [ledgerVersion, setLedgerVersion] = useState(0)
   const ledger = useLedger(filter, isApi, ledgerVersion)
+  const corrections = useCorrections(isApi)
 
   const filled = ingredients.filter((i) => (counted[i.id] ?? '') !== '')
   // 서버 모드는 채운 줄마다 사유가 있어야 저장할 수 있다
@@ -76,6 +78,7 @@ export default function StocktakePage() {
     setSaving(false)
     setLedgerVersion((v) => v + 1)
     void inv.afterStockChange()
+    corrections.refreshSoon()   // 실사 보정 제안은 서버가 따로 계산 → 잠시 뒤 다시 불러옴
     const failCount = Object.keys(errors).length
     const parts = [changed && `${changed}개 보정`, same && `${same}개 차이 없음 기록`, failCount && `${failCount}개 실패`].filter(Boolean)
     setToast(parts.join(' · ') || '저장할 게 없어요')
@@ -155,6 +158,19 @@ export default function StocktakePage() {
           )}
         </section>
         <aside className="col w-380">
+          {isApi &&
+            corrections.items.map((c) => (
+              <CorrectionCard
+                key={c.suggestionId}
+                c={c}
+                busy={corrections.busyId === c.suggestionId}
+                onRespond={async (action) => {
+                  const err = await corrections.respond(c.suggestionId, action)
+                  setToast(err ?? (action === 'apply' ? `${c.menuName ?? '메뉴'} 레시피에 반영했어요` : '이번 제안은 넘겼어요'))
+                }}
+              />
+            ))}
+          {isApi && corrections.error && <p className="error-text">{corrections.error}</p>}
           {!isApi && target && recipeItem && !suggestionDone && (
             <section className="card card-orange">
               <Pill tone="solid">보정 제안</Pill>
@@ -344,5 +360,40 @@ function StocktakeRow({
         </td>
       )}
     </tr>
+  )
+}
+
+// 실사 보정 제안 카드 (DUDU-65): "카페 라떼 · 우유 220ml → 237ml"
+//  근거: 최근 실사들로 보면 레시피보다 약 (k−1)% 더(덜) 쓰이고 있음, 흔들림 ±sd
+function CorrectionCard({
+  c,
+  busy,
+  onRespond,
+}: {
+  c: CorrectionSuggestion
+  busy: boolean
+  onRespond: (action: 'apply' | 'dismiss') => void
+}) {
+  const pct = (x: number) => `${Math.abs(x * 100).toFixed(1)}%`
+  const more = c.k >= 1
+  return (
+    <section className="card card-orange">
+      <Pill tone="solid">보정 제안</Pill>
+      <h3>
+        {c.menuName ?? '메뉴'} · {c.ingredientName} {formatQty(c.recipeQty, c.unit)} → {formatQty(c.newQty, c.unit)}
+      </h3>
+      <p>
+        실사 {c.intervalCount}번을 보면 레시피보다 약 {pct(c.k - 1)} {more ? '더' : '덜'} 쓰이고 있어요 (흔들림 ±{pct(c.sd)}).
+        바꾸면 장부와 실제 재고가 더 잘 맞아요.
+      </p>
+      <div className="button-row">
+        <Button variant="secondary" className="btn-md grow" disabled={busy} onClick={() => onRespond('dismiss')}>
+          나중에
+        </Button>
+        <Button className="btn-md grow" disabled={busy} onClick={() => onRespond('apply')}>
+          {busy ? '처리 중…' : '레시피에 반영'}
+        </Button>
+      </div>
+    </section>
   )
 }

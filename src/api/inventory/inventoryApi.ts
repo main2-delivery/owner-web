@@ -4,6 +4,7 @@ import type {
   AdjustReason,
   AdjustRequest,
   AdjustResult,
+  CorrectionSuggestion,
   CustomColumn,
   CustomColumnCreateRequest,
   CustomUnit,
@@ -12,6 +13,7 @@ import type {
   IngredientUpdateRequest,
   LedgerFilter,
   LedgerPage,
+  LedgerPeriod,
 } from '../../types/inventory'
 
 // store-server (매장 관리 시스템, 8084). vite 프록시가 /api/owner/saas 를 store-server 로 넘긴다.
@@ -58,6 +60,24 @@ export const inventoryApi = {
   getLedger: (storeId: number, filter: LedgerFilter, before?: number, size = 20) =>
     client
       .get<ApiResponse<LedgerPage>>(`${base(storeId)}/ledger`, { params: { ...filter, before, size } })
+      .then((r) => r.data.data),
+
+  // 기간 원장 (원장 탭): from·to 필수. 더 보기 없이 기간 안 전부(최대 500줄)
+  getLedgerPeriod: (storeId: number, filter: LedgerFilter & { from: string; to: string }) =>
+    client
+      .get<ApiResponse<LedgerPeriod>>(`${base(storeId)}/ledger/period`, { params: filter })
+      .then((r) => r.data.data),
+
+  // 실사 보정 제안 (DUDU-65): 답 안 한 제안 목록, 레시피에 반영, 나중에
+  getCorrections: (storeId: number) =>
+    client.get<ApiResponse<CorrectionSuggestion[]>>(`${base(storeId)}/corrections`).then((r) => r.data.data),
+  applyCorrection: (storeId: number, suggestionId: number) =>
+    client
+      .post<ApiResponse<CorrectionSuggestion>>(`${base(storeId)}/corrections/${suggestionId}/apply`)
+      .then((r) => r.data.data),
+  dismissCorrection: (storeId: number, suggestionId: number) =>
+    client
+      .post<ApiResponse<CorrectionSuggestion>>(`${base(storeId)}/corrections/${suggestionId}/dismiss`)
       .then((r) => r.data.data),
 
   // 항목 삭제: 재료 표의 칸과 그 안의 값이 모두 지워진다 (되돌릴 수 없음)
