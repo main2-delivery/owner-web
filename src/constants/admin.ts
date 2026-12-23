@@ -67,6 +67,8 @@ export const ROBOT_STATUS: Record<AdminRobot['status'], { label: string; tone: P
   IDLE: { label: '대기', tone: 'green' },
   DELIVERING: { label: '배달 중', tone: 'orange' },
   MAINTENANCE: { label: '정비', tone: 'gray' },
+  RETURNING: { label: '거점 복귀', tone: 'blue' },
+  CHARGING: { label: '충전 중', tone: 'yellow' },
 }
 
 // 로봇마다 색 (관제 지도): 배달 중인 핀·그 로봇의 가게·집 핀·선이 같은 색 → 여러 대가 동시에 움직여도 누가 누구 건지 구분
@@ -84,16 +86,20 @@ export const SERVER_LINE: Record<string, { label: string; color: string }> = {
   'store-server': { label: '매장 관리', color: '#c264c8' },
 }
 
-export const ROBOT_TYPE_LABEL: Record<AdminRobot['type'], string> = {
-  SIDEWALK: '보도',
-  ROAD: '차도',
-}
-
 // 배차 방식 (배달 서버 DispatchMethod 와 같은 값)
 export const DISPATCH_METHODS = [
   { value: 'NEAREST', label: '가까운 로봇', desc: '주문이 들어온 순서대로 가장 가까운 대기 로봇을 붙여요' },
   { value: 'HUNGARIAN', label: '헝가리안', desc: '기다리는 주문 전체를 한 번에 짝지어 총 이동 거리를 줄여요' },
 ]
+
+// 날씨 (DUDU-127): 배달 서버 Weather enum 과 같은 값·배수
+export const WEATHERS = [
+  { value: 'CLEAR', label: '맑음', desc: '평소 속도·배터리 소모예요' },
+  { value: 'RAIN', label: '비', desc: '속도 0.8배 · 배터리 소모 1.2배' },
+  { value: 'SNOW', label: '눈', desc: '속도 0.6배 · 배터리 소모 1.4배' },
+  { value: 'STORM', label: '폭우·폭설', desc: '새 배차를 멈춰요 (이미 가는 로봇은 끝까지 가요)' },
+]
+
 export const DISPATCH_METHOD_LABEL: Record<string, string> = {
   NEAREST: '가까운 로봇',
   HUNGARIAN: '헝가리안',
