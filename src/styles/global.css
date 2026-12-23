@@ -772,6 +772,12 @@ body { background: #f4efec; font-size: 14px; }
 .cooking-model-status.is-rejected { background: #f3f3f3; color: #666; }
 .cooking-model-status.is-retired { background: #eef2ff; color: #4a5bd1; }
 
+/* 운영 인사이트 카드 (DUDU-131) */
+.insight-meta { display: flex; align-items: center; gap: 10px; }
+.insight-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: insight; }
+.insight-list li { counter-increment: insight; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
+.insight-list li strong::before { content: counter(insight) ". "; color: var(--primary); }
+.insight-list li p { margin: 0; line-height: 1.5; }
 /* 재고 원장 탭: 기간 안 전부를 한 표에, 표 안에서 스크롤 (머리줄 고정) */
 .ledger-scroll { max-height: calc(100vh - 340px); min-height: 240px; overflow: auto; }
 .ledger-scroll .table thead th { position: sticky; top: 0; background: #fff; z-index: 1; }

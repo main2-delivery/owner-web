@@ -11,6 +11,7 @@ const ADMIN_NAV = [
   { to: '/admin', label: '대시보드', icon: 'dashboard' },
   { to: '/admin/control', label: '관제', icon: 'control' },
   { to: '/admin/logs', label: '행동 로그', icon: 'logs' },
+  { to: '/admin/churn', label: '이탈 예측', icon: 'churn' },
   { to: '/admin/monitoring', label: '모니터링', icon: 'monitoring' },
 ] as const
 
@@ -28,6 +29,14 @@ function AdminIcon({ name }: { name: (typeof ADMIN_NAV)[number]['icon'] }) {
         <svg {...common}>
           <path d="M8 6h12M8 12h12M8 18h12" />
           <path d="M4 6h.01M4 12h.01M4 18h.01" />
+        </svg>
+      )
+    case 'churn':
+      return (
+        <svg {...common}>
+          <circle cx="9" cy="8" r="3.2" />
+          <path d="M3.5 19c.6-3.2 2.8-5 5.5-5 1.4 0 2.6.4 3.6 1.2" />
+          <path d="M16 13l5 5M21 13l-5 5" />
         </svg>
       )
     case 'control':
