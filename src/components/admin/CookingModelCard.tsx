@@ -149,13 +149,12 @@ export default function CookingModelCard() {
               <th>시각</th>
               <th>구분</th>
               <th>결과</th>
-              <th>MAE(분)</th>
-              <th>P75 완료율</th>
+              <th>평균 오차(분)</th>
             </tr>
           </thead>
           <tbody>
             {status.recent.slice(0, 5).map((m) => (
-              <tr key={m.version} title={`${m.baseVersion} → ${m.version} · 학습 ${m.trainCount} / 검증 ${m.gateCount}건`}>
+              <tr key={m.version} title={`${m.baseVersion} → ${m.version} · 학습 ${m.trainCount} / 검증 ${m.gateCount}건 · P75 완료율 ${pct(m.oldCoverage)} → ${pct(m.newCoverage)}`}>
                 <td>{time(m.createdAt)}</td>
                 <td>{SOURCE_LABEL[m.source]}</td>
                 <td>
@@ -164,15 +163,22 @@ export default function CookingModelCard() {
                 <td>
                   {m.oldMae.toFixed(1)} → {m.newMae.toFixed(1)}
                 </td>
-                <td>
-                  {pct(m.oldCoverage)} → {pct(m.newCoverage)}
-                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <p className="muted">같은 검증 주문으로 비교 · MAE·Pinball 이 나아지고 P75 완료율이 65~85% 면 교체</p>
+      <div className="cooking-model-legend">
+        <span>
+          <span className="cooking-model-status is-active">교체</span> 새 모델이 더 정확해서 바꿈
+        </span>
+        <span>
+          <span className="cooking-model-status is-rejected">유지</span> 나아지지 않아 기존 모델 그대로
+        </span>
+        <span>
+          <span className="cooking-model-status is-retired">이전</span> 예전에 쓰다 새 모델로 바뀜
+        </span>
+      </div>
     </section>
   )
 }
