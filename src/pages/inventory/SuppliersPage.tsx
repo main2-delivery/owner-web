@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
-import SegmentTabs from '../../components/common/SegmentTabs'
 import Button from '../../components/common/Button'
 import Pill from '../../components/common/Pill'
 import Modal from '../../components/common/Modal'
 import TextField from '../../components/common/TextField'
 import Toast from '../../components/common/Toast'
-import { INVENTORY_TABS } from '../../constants/sales'
 import { useInventory } from '../../hooks/inventory/useInventory'
 import { useSuppliers } from '../../hooks/inventory/useSuppliers'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
@@ -33,6 +32,10 @@ export default function SuppliersPage() {
   const [unlinking, setUnlinking] = useState<IngredientSupplier | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const closeToast = useCallback(() => setToast(null), [])
+  // ?link=재료번호 : 자동 발주 화면에서 "거래처 연결하기"로 왔을 때. 거래처를 고르고 연결 창을 연다
+  const [params, setParams] = useSearchParams()
+  const linkFor = inv.ingredients.find((i) => i.id === Number(params.get('link')))
+  const clearLinkFor = () => setParams({}, { replace: true })
 
   const selected = sup.byId(selectedId) ?? sup.suppliers[0]
 
@@ -56,7 +59,6 @@ export default function SuppliersPage() {
 
   const header = (
     <PageHeader title="거래처" description="재료를 사 오는 곳과, 곳마다 어떤 포장을 얼마에 사는지 적어 두세요">
-      <SegmentTabs items={INVENTORY_TABS} />
       {isApi && <Button onClick={() => setEditing('new')}>＋ 거래처 등록</Button>}
     </PageHeader>
   )
@@ -68,6 +70,28 @@ export default function SuppliersPage() {
   return (
     <div className="page">
       {header}
+      {linkFor && (
+        <section className="soft-row orange">
+          <div>
+            <b>{linkFor.name}을(를) 어느 거래처에서 사나요?</b>
+            <p className="muted">
+              {sup.suppliers.length === 0
+                ? '먼저 ＋ 거래처 등록으로 거래처를 만들어 주세요'
+                : `왼쪽에서 거래처를 고르고 연결하세요. 첫 연결이면 기본 거래처가 돼서 자동 발주에 들어가요${selected ? ` · 지금 고른 곳: ${selected.name}` : ''}`}
+            </p>
+          </div>
+          <div className="inline">
+            <button type="button" className="text-link small" onClick={clearLinkFor}>
+              닫기
+            </button>
+            {selected && (
+              <Button onClick={() => setLinking('new')} disabled={items.some((l) => l.ingredientId === linkFor.id)}>
+                {items.some((l) => l.ingredientId === linkFor.id) ? '이미 연결됐어요' : `${selected.name}에 연결`}
+              </Button>
+            )}
+          </div>
+        </section>
+      )}
       <div className="row grow-y">
         <section className="card grow table-card">
           {sup.error && <p className="error-text">{sup.error}</p>}
@@ -209,12 +233,14 @@ export default function SuppliersPage() {
         <LinkModal
           link={linking === 'new' ? null : linking}
           ingredients={inv.ingredients.filter((i) => !items.some((l) => l.ingredientId === i.id))}
+          initialIngredientId={linking === 'new' ? linkFor?.id : undefined}
           onClose={() => setLinking(null)}
           onSubmit={async (ingredientId, req) => {
             if (linking === 'new') await purchaseApi.linkSupplier(store.storeId, ingredientId, { ...req, supplierId: selected.supplierId })
             else await purchaseApi.updateLink(store.storeId, linking.ingredientSupplierId, req)
             await loadDetail(selected.supplierId)
             setLinking(null)
+            if (linking === 'new' && linkFor?.id === ingredientId) clearLinkFor()
             setToast(linking === 'new' ? '재료를 연결했어요' : '포장·가격을 수정했어요')
           }}
         />
@@ -290,15 +316,17 @@ function SupplierModal({
 function LinkModal({
   link,
   ingredients,
+  initialIngredientId,
   onClose,
   onSubmit,
 }: {
   link: IngredientSupplier | null
   ingredients: Ingredient[]
+  initialIngredientId?: number
   onClose: () => void
   onSubmit: (ingredientId: number, req: { packName: string; packQty: number; packPrice: number }) => Promise<void>
 }) {
-  const [ingredientId, setIngredientId] = useState<number | ''>(link?.ingredientId ?? ingredients[0]?.id ?? '')
+  const [ingredientId, setIngredientId] = useState<number | ''>(link?.ingredientId ?? (ingredients.some((i) => i.id === initialIngredientId) ? initialIngredientId! : (ingredients[0]?.id ?? '')))
   const [packName, setPackName] = useState(link?.packName ?? '')
   const [packQty, setPackQty] = useState(link ? String(link.packQty) : '')
   const [packPrice, setPackPrice] = useState(link ? String(link.packPrice) : '')
