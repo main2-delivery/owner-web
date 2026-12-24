@@ -772,6 +772,33 @@ body { background: #f4efec; font-size: 14px; }
 .cooking-model-status.is-rejected { background: #f3f3f3; color: #666; }
 .cooking-model-status.is-retired { background: #eef2ff; color: #4a5bd1; }
 
+/* 재학습 전후 MAE 막대 (DUDU-116) */
+.cooking-model-bars { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.cooking-model-bar { display: grid; grid-template-columns: 56px 1fr 52px; align-items: center; gap: 8px; font-size: 12px; }
+.cooking-model-bar-track { height: 12px; border-radius: 6px; background: #f1f2f4; overflow: hidden; }
+.cooking-model-bar-fill { height: 100%; border-radius: 6px; background: #b8bec8; }
+.cooking-model-bar-fill.is-new { background: var(--primary); }
+.cooking-model-bar strong { text-align: right; }
+
+/* 조리 시간 시뮬레이터 (DUDU-116): 가짜 주문이 들어오고 실제 팝업으로 접수·거절 */
+.cooking-sim { margin-top: 16px; }
+.cooking-sim-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.cooking-sim-controls select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; max-width: 280px; }
+.cooking-sim-modes { display: flex; gap: 4px; }
+.cooking-sim-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 10px 0; font-size: 14px; }
+.cooking-sim-counts b { font-size: 18px; margin-left: 2px; }
+.cooking-sim-counts .is-accept b { color: #1a7f45; }
+.cooking-sim-counts .is-reject b { color: #d64545; }
+.cooking-sim-stage { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; min-height: 640px; }
+.cooking-sim-stage .modal-backdrop { position: absolute; border-radius: 12px; align-items: flex-start; padding-top: 12px; }
+.cooking-sim-stage .modal { max-height: 616px; }
+.cooking-sim-lane { border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; align-content: flex-start; overflow: auto; max-height: 640px; }
+.cooking-sim-lane h4 { margin: 0 0 4px; font-size: 14px; }
+.cooking-sim-ticket { text-align: left; padding: 6px 8px; border-radius: 8px; background: #f6f7f9; border: 1px solid transparent; font-size: 13px; }
+.cooking-sim-ticket.is-accept { background: #e6f6ec; }
+.cooking-sim-ticket.is-reject { background: #fdecec; }
+button.cooking-sim-ticket { cursor: pointer; border-color: var(--border); background: #fff; }
+
 /* 운영 인사이트 카드 (DUDU-131) */
 .insight-meta { display: flex; align-items: center; gap: 10px; }
 .insight-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: insight; }

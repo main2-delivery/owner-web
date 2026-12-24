@@ -6,7 +6,8 @@ import type { Order } from '../../types/order'
 // 실제 처리는 서버가 함 (화면은 보여 주기만). hold(): 점주가 팝업을 건드림 → 서버 예약 멈춤, 직접 처리
 export const AUTO_ACTION_SECONDS = { ACCEPT: 5, REJECT: 10 } as const // 서버 ddip.kitchen.auto-*-delay 와 같은 값 (막대 길이용)
 
-export function useAutoAction(order?: Order) {
+// onSimulatedHold: 관리자 시뮬레이터(DUDU-116)의 가짜 주문 → 서버 대신 시뮬레이터에 멈춤을 알림
+export function useAutoAction(order?: Order, onSimulatedHold?: (orderId: number) => void) {
   const kind = order?.status === 'PENDING' ? order.autoAction : undefined
   const at = kind ? order?.autoActionAt : undefined
   const [now, setNow] = useState(() => Date.now())
@@ -35,8 +36,9 @@ export function useAutoAction(order?: Order) {
   const hold = useCallback(() => {
     if (orderId == null || !active) return
     setHeldId(orderId)
-    void orderApi.holdAuto(orderId).catch(() => {})
-  }, [orderId, active])
+    if (onSimulatedHold) onSimulatedHold(orderId)
+    else void orderApi.holdAuto(orderId).catch(() => {})
+  }, [orderId, active, onSimulatedHold])
 
   if (!active || !kind) return { countdown: null, held, hold }
   const total = AUTO_ACTION_SECONDS[kind]
