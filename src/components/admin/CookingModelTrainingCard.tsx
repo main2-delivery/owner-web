@@ -82,7 +82,7 @@ export default function CookingModelTrainingCard() {
       </div>
 
       <p className="muted">
-        서비스 중에는 완료 주문 30건마다 다시 학습하고, 같은 검증 주문으로 비교해 오차가 줄 때만 새 모델로 바꿔요 (아래 카드)
+        서비스 중에는 완료 주문 30건마다 다시 학습하고, 같은 검증 주문으로 비교해 오차가 줄 때만 새 모델로 바꿔요 (옆 카드: 재학습 현황, 아래 카드: 이 규칙이 맞는지 검증한 실험)
       </p>
     </section>
   )
