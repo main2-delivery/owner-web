@@ -57,7 +57,7 @@ export default function NewOrderPopup({ orders, onAccept, onReject, onLater, onS
       {review && !countdown && (
         <div className="auto-accept-bar is-review" role="status">
           <p>
-            <b>예측 60분 초과</b> · 자동 접수하지 않았어요. 시간을 정해 직접 접수해 주세요
+            <b>{(order.cookingOrderCount ?? 0) >= 10 ? `조리 중 ${order.cookingOrderCount}건` : '예측 60분 초과'}</b> · 자동 접수하지 않았어요. 접수하거나 거절해 주세요
           </p>
         </div>
       )}

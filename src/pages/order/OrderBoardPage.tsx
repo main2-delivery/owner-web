@@ -17,13 +17,13 @@ import { apiErrorMessage } from '../../utils/apiError'
 // 주방 모드 선택 (DUDU-119)
 const KITCHEN_MODES: { mode: KitchenMode; label: string; help: string }[] = [
   { mode: 'MANUAL', label: '기본', help: '추천 시간만 보여 주고 직접 접수해요' },
-  { mode: 'AUTO', label: '자동 접수', help: '예측 60분 이하 주문은 5초 뒤 자동 접수, 넘으면 직접 확인해요' },
-  { mode: 'BUSY', label: '바쁨', help: '넉넉한 시간(P75)으로 5초 뒤 자동 접수, 주문 폭주는 10초 뒤 자동 거절해요' },
+  { mode: 'AUTO', label: '자동 접수', help: '조리 중 10건까지 5초 뒤 자동 접수, 그 뒤(또는 60분 초과)는 직접 접수·거절해요' },
+  { mode: 'BUSY', label: '바쁨', help: '조리 중 10건까지 5초 뒤 자동 접수, 그 뒤(또는 60분 초과)는 10초 뒤 자동 거절해요' },
 ]
 const MODE_DONE: Record<KitchenMode, string> = {
   MANUAL: '기본 모드 · 직접 접수해요',
-  AUTO: '자동 접수 모드 · 60분 이하 주문은 5초 뒤 자동 접수해요',
-  BUSY: '바쁨 모드 · 주문 폭주는 10초 뒤 자동 거절해요',
+  AUTO: '자동 접수 모드 · 조리 중 10건까지 5초 뒤 자동 접수해요',
+  BUSY: '바쁨 모드 · 조리 중 10건이 넘으면 10초 뒤 자동 거절해요',
 }
 
 export default function OrderBoardPage() {
