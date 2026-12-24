@@ -1,44 +1,85 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   cookingModelApi,
-  type CookingDecision,
   type CookingSimulation,
-  type CookingSimulationPoint,
   type CookingSimulationStore,
   type KitchenModeName,
 } from '../../api/admin/cookingModelApi'
 import { apiErrorMessage } from '../../utils/apiError'
+import { AUTO_ACTION_SECONDS } from '../../hooks/order/useAutoAction'
+import NewOrderPopup from '../order/NewOrderPopup'
+import type { Order } from '../../types/order'
 
-const MODES: { value: KitchenModeName; label: string }[] = [
-  { value: 'MANUAL', label: '기본' },
-  { value: 'AUTO', label: '자동 접수' },
-  { value: 'BUSY', label: '바쁨' },
+const MODES: { value: KitchenModeName; label: string; help: string }[] = [
+  { value: 'MANUAL', label: '기본', help: '추천 시간만 보여 주고, 관리자가 직접 접수·거절해요' },
+  { value: 'AUTO', label: '자동 접수', help: '추천 60분 이하는 5초 뒤 자동 접수, 넘으면 직접 확인해요' },
+  { value: 'BUSY', label: '바쁨', help: '넉넉한 시간으로 5초 뒤 자동 접수, 조리 중 10건 이상·60분 초과는 10초 뒤 자동 거절해요' },
 ]
 
-const DECISION: Record<CookingDecision, { label: string; color: string }> = {
-  AUTO_ELIGIBLE: { label: '5초 뒤 자동 접수', color: '#1a7f45' },
-  RESTRICTED: { label: '10초 뒤 자동 거절', color: '#d64545' },
-  REVIEW: { label: '점주 확인 (60분 초과)', color: '#d98a1c' },
-  MANUAL: { label: '점주가 직접', color: '#8a8f98' },
+const ARRIVE_MS = 2500 // 2.5초마다 새 주문
+const MAX_COUNT = 15 // 서버가 계산해 준 조리 중 건수 (넘으면 15건 값)
+
+type Outcome = 'AUTO_ACCEPT' | 'ACCEPT' | 'AUTO_REJECT' | 'REJECT'
+
+interface SimOrder extends Order {
+  outcome?: Outcome
 }
 
-const W = 640
-const H = 240
-const PAD = { left: 40, right: 16, top: 14, bottom: 34 }
+const OUTCOME_LABEL: Record<Outcome, string> = {
+  AUTO_ACCEPT: '자동 접수',
+  ACCEPT: '직접 접수',
+  AUTO_REJECT: '자동 거절',
+  REJECT: '직접 거절',
+}
 
-// 바쁨 모드는 P75(대부분 끝나는 시간), 나머지는 P50(보통 걸리는 시간)으로 판정
-const value = (p: CookingSimulationPoint, mode: KitchenModeName) => (mode === 'BUSY' ? p.p75 : p.p50)
+const clock = () => new Date().toTimeString().slice(0, 5)
 
-// 관리자 조리 시간 시뮬레이터 (DUDU-116): 조리 중 주문이 늘면 AI 예측이 어떻게 오르고 언제 자동 거절로 바뀌는지
-// 주문을 만들지 않고 서버가 계산만 함 → 시연 중 여러 번 눌러도 데이터가 바뀌지 않음
+// 서버가 계산한 "조리 중 N건일 때의 예측·판정"으로 가짜 주문 하나를 만듦. id 는 음수 (실제 주문과 겹치지 않게)
+function makeOrder(no: number, cooking: number, sim: CookingSimulation): SimOrder {
+  const point = sim.points[Math.min(cooking, MAX_COUNT)]
+  const autoAction = point.decision === 'AUTO_ELIGIBLE' ? 'ACCEPT' : point.decision === 'RESTRICTED' ? 'REJECT' : undefined
+  const at = autoAction ? new Date(Date.now() + AUTO_ACTION_SECONDS[autoAction] * 1000).toISOString() : undefined
+  const items = Array.from({ length: sim.menuCount }, (_, i) => ({
+    name: i === 0 ? '대표 메뉴' : `추가 메뉴 ${i}`,
+    quantity: 1,
+    price: i === 0 ? 15000 : 6000,
+  }))
+  const menuTotal = items.reduce((sum, item) => sum + item.price, 0)
+  return {
+    id: -no,
+    orderNo: `SIM-${no}`,
+    displayNo: no,
+    status: 'PENDING',
+    customerName: '시뮬레이션 고객',
+    paymentMethod: 'CARD',
+    items,
+    menuTotal,
+    deliveryFee: 2000,
+    totalPrice: menuTotal + 2000,
+    deliveryAddress: '시뮬레이션',
+    history: { orderedAt: clock() },
+    elapsedMinutes: 0,
+    recommend: { minutes: point.displayMinutes, decision: point.decision, source: point.source },
+    cookingOrderCount: cooking,
+    autoAction,
+    autoActionAt: at,
+  }
+}
+
+// 관리자 조리 시간 시뮬레이터 (DUDU-116): [시작]을 누르면 2.5초마다 가짜 주문이 들어오고
+// 실제 점주 화면과 같은 팝업에서 접수·거절하거나, 모드 규칙대로 자동 접수·자동 거절되는 걸 확인
+// 예측·판정은 서버가 실제 규칙(AI 예측 → CookingPolicy)으로 계산. 주문·DB는 만들지 않음
 export default function CookingSimulatorCard() {
   const [stores, setStores] = useState<CookingSimulationStore[]>([])
   const [storeId, setStoreId] = useState<number | null>(null)
   const [mode, setMode] = useState<KitchenModeName>('BUSY')
-  const [menuCount, setMenuCount] = useState(2)
-  const [result, setResult] = useState<CookingSimulation | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [sim, setSim] = useState<CookingSimulation | null>(null)
+  const [running, setRunning] = useState(false)
+  const [orders, setOrders] = useState<SimOrder[]>([])
+  const [held, setHeld] = useState<Set<number>>(new Set())
+  const [popupHidden, setPopupHidden] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const no = useRef(0)
 
   useEffect(() => {
     cookingModelApi
@@ -50,40 +91,86 @@ export default function CookingSimulatorCard() {
       .catch((e) => setError(apiErrorMessage(e, '가게 목록을 불러오지 못했어요')))
   }, [])
 
+  const settle = useCallback((id: number, outcome: Outcome, minutes?: number) => {
+    setOrders((list) =>
+      list.map((o) =>
+        o.id === id && o.status === 'PENDING'
+          ? {
+              ...o,
+              status: outcome.endsWith('ACCEPT') ? 'COOKING' : 'REJECTED',
+              outcome,
+              cookMinutes: minutes ?? o.recommend?.minutes,
+              rejectReason: outcome === 'AUTO_REJECT' ? '주문 폭주' : outcome === 'REJECT' ? '관리자 거절' : undefined,
+            }
+          : o,
+      ),
+    )
+  }, [])
+
+  // 2.5초마다 주문 1건. 조리 중 건수는 그 순간 접수된 주문 수
   useEffect(() => {
+    if (!running || !sim) return
+    const timer = window.setInterval(() => {
+      no.current += 1
+      setOrders((list) => {
+        const cooking = list.filter((o) => o.status === 'COOKING').length
+        return [...list, makeOrder(no.current, cooking, sim)]
+      })
+      setPopupHidden(false)
+    }, ARRIVE_MS)
+    return () => window.clearInterval(timer)
+  }, [running, sim])
+
+  // 자동 처리: 예정 시각이 지났고 관리자가 멈추지 않은 주문 (실제 서버가 하는 일을 화면에서 그대로)
+  useEffect(() => {
+    if (!running) return
+    const timer = window.setInterval(() => {
+      const now = Date.now()
+      orders.forEach((o) => {
+        if (o.status === 'PENDING' && o.autoAction && o.autoActionAt && !held.has(o.id) && new Date(o.autoActionAt).getTime() <= now) {
+          settle(o.id, o.autoAction === 'ACCEPT' ? 'AUTO_ACCEPT' : 'AUTO_REJECT')
+        }
+      })
+    }, 200)
+    return () => window.clearInterval(timer)
+  }, [running, orders, held, settle])
+
+  const start = () => {
     if (storeId === null) return
-    let alive = true
-    setLoading(true)
     setError(null)
     cookingModelApi
-      .simulate(storeId, mode, menuCount)
-      .then((r) => alive && setResult(r))
-      .catch((e) => alive && setError(apiErrorMessage(e, '시뮬레이션하지 못했어요')))
-      .finally(() => alive && setLoading(false))
-    return () => {
-      alive = false
-    }
-  }, [storeId, mode, menuCount])
+      .simulate(storeId, mode, 2)
+      .then((r) => {
+        setSim(r)
+        no.current = 0
+        setOrders([])
+        setHeld(new Set())
+        setPopupHidden(false)
+        setRunning(true)
+      })
+      .catch((e) => setError(apiErrorMessage(e, '시뮬레이터를 시작하지 못했어요')))
+  }
 
-  const points = result?.points ?? []
-  const shownMode = result?.mode ?? mode
-  const maxValue = Math.max(80, ...points.map((p) => value(p, shownMode)))
-  const yMax = Math.ceil(maxValue / 20) * 20
-  const x = (c: number) => PAD.left + (c / 15) * (W - PAD.left - PAD.right)
-  const y = (v: number) => PAD.top + (1 - v / yMax) * (H - PAD.top - PAD.bottom)
-  const firstReject = points.find((p) => p.decision === 'RESTRICTED' || p.decision === 'REVIEW')
-  const stats = points.some((p) => p.source === 'STATS')
-  const decisions = [...new Set(points.map((p) => p.decision))]
+  // 멈추기만 하고 결과는 남겨 둠 (다음 [시작]에서 비움)
+  const stop = () => setRunning(false)
+
+  const onHold = useCallback((id: number) => setHeld((s) => new Set(s).add(id)), [])
+
+  const pending = orders.filter((o) => o.status === 'PENDING')
+  const cooking = orders.filter((o) => o.status === 'COOKING')
+  const rejected = orders.filter((o) => o.status === 'REJECTED')
+  const count = (outcome: Outcome) => orders.filter((o) => o.outcome === outcome).length
+  const help = MODES.find((m) => m.value === mode)?.help
 
   return (
     <section className="card cooking-sim">
       <div className="between">
         <h3>조리 시간 시뮬레이터</h3>
-        <span className="muted">주문을 만들지 않고 계산만 해요</span>
+        <span className="muted">가짜 주문으로 실제 규칙을 확인해요 · 실제 주문은 만들지 않아요</span>
       </div>
 
       <div className="cooking-sim-controls">
-        <select value={storeId ?? ''} onChange={(e) => setStoreId(Number(e.target.value))} aria-label="가게">
+        <select value={storeId ?? ''} disabled={running} onChange={(e) => setStoreId(Number(e.target.value))} aria-label="가게">
           {stores.map((s) => (
             <option key={s.storeId} value={s.storeId}>
               {s.storeName} · {s.category}
@@ -95,6 +182,7 @@ export default function CookingSimulatorCard() {
             <button
               key={m.value}
               type="button"
+              disabled={running}
               className={`btn btn-sm ${mode === m.value ? 'btn-primary' : 'btn-outline'}`}
               onClick={() => setMode(m.value)}
             >
@@ -102,94 +190,74 @@ export default function CookingSimulatorCard() {
             </button>
           ))}
         </div>
-        <select value={menuCount} onChange={(e) => setMenuCount(Number(e.target.value))} aria-label="메뉴 수">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <option key={n} value={n}>
-              메뉴 {n}개
-            </option>
-          ))}
-        </select>
+        {running ? (
+          <button type="button" className="btn btn-sm btn-outline" onClick={stop}>
+            ■ 종료
+          </button>
+        ) : (
+          <button type="button" className="btn btn-sm btn-primary" onClick={start} disabled={storeId === null}>
+            ▶ 시작
+          </button>
+        )}
       </div>
-
+      <p className="muted">{help}</p>
       {error && <p className="notice">{error}</p>}
 
-      {points.length > 0 && (
+      {sim && (
         <>
-          <svg viewBox={`0 0 ${W} ${H}`} className="cooking-sim-chart" role="img" aria-label="조리 중 주문 수에 따른 예측 조리 시간">
-            {[0, yMax / 4, yMax / 2, (yMax * 3) / 4, yMax].map((v) => (
-              <g key={v}>
-                <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} className="cooking-sim-grid" />
-                <text x={PAD.left - 6} y={y(v) + 4} textAnchor="end" className="cooking-sim-axis">
-                  {v}
-                </text>
-              </g>
-            ))}
-            {[0, 5, 10, 15].map((c) => (
-              <text key={c} x={x(c)} y={H - PAD.bottom + 16} textAnchor="middle" className="cooking-sim-axis">
-                {c}
-              </text>
-            ))}
-            <text x={(PAD.left + W - PAD.right) / 2} y={H - 4} textAnchor="middle" className="cooking-sim-axis">
-              지금 조리 중인 주문 (건)
-            </text>
-            <text x={10} y={PAD.top + 4} className="cooking-sim-axis">
-              분
-            </text>
-
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(result!.autoLimit)} y2={y(result!.autoLimit)} className="cooking-sim-limit" />
-            <text x={W - PAD.right} y={y(result!.autoLimit) - 5} textAnchor="end" className="cooking-sim-limit-text">
-              {result!.autoLimit}분
-            </text>
-            {shownMode === 'BUSY' && (
-              <>
-                <line x1={x(result!.concurrentLimit)} x2={x(result!.concurrentLimit)} y1={PAD.top} y2={H - PAD.bottom} className="cooking-sim-limit" />
-                <text x={x(result!.concurrentLimit) + 4} y={PAD.top + 10} className="cooking-sim-limit-text">
-                  {result!.concurrentLimit}건
-                </text>
-              </>
-            )}
-
-            <polyline
-              points={points.map((p) => `${x(p.cookingOrderCount)},${y(value(p, shownMode))}`).join(' ')}
-              className="cooking-sim-line"
-            />
-            {points.map((p) => (
-              <circle
-                key={p.cookingOrderCount}
-                cx={x(p.cookingOrderCount)}
-                cy={y(value(p, shownMode))}
-                r={6}
-                fill={DECISION[p.decision].color}
-                className="cooking-sim-dot"
-              >
-                <title>
-                  {`조리 중 ${p.cookingOrderCount}건 · 예측 ${value(p, shownMode).toFixed(1)}분 · 추천 ${p.displayMinutes}분 · ${DECISION[p.decision].label}`}
-                </title>
-              </circle>
-            ))}
-          </svg>
-
-          <div className="cooking-sim-legend">
-            {decisions.map((d) => (
-              <span key={d}>
-                <i style={{ background: DECISION[d].color }} />
-                {DECISION[d].label}
-              </span>
-            ))}
+          <div className="cooking-sim-counts">
+            <span>들어온 주문 <b>{orders.length}</b></span>
+            <span className="is-accept">자동 접수 <b>{count('AUTO_ACCEPT')}</b></span>
+            <span>직접 접수 <b>{count('ACCEPT')}</b></span>
+            <span className="is-reject">자동 거절 <b>{count('AUTO_REJECT')}</b></span>
+            <span>직접 거절 <b>{count('REJECT')}</b></span>
+            <span className="muted">
+              {sim.points.some((p) => p.source === 'STATS') ? '예측 서버 응답 없음 → 가게 통계로 계산' : `AI 모델 ${sim.modelVersion}`}
+            </span>
           </div>
 
-          <p className="cooking-sim-summary">
-            {firstReject
-              ? `조리 중 ${firstReject.cookingOrderCount}건부터 ${DECISION[firstReject.decision].label}`
-              : shownMode === 'MANUAL'
-                ? '기본 모드는 추천만 하고 점주가 직접 접수해요'
-                : '0~15건 모두 자동 접수'}
-          </p>
-          <p className="muted">
-            {stats ? '조리 예측 서버 응답 없음 → 가게 최근 주문 통계로 계산' : `AI 모델 ${result!.modelVersion}`} · 계산{' '}
-            {result!.elapsedMillis}ms · {shownMode === 'BUSY' ? '대부분(75%) 끝나는 시간' : '보통 걸리는 시간'} 기준
-            {loading ? ' · 계산 중…' : ''}
-          </p>
+          <div className="cooking-sim-stage">
+            <div className="cooking-sim-lane">
+              <h4>접수 대기 {pending.length}건</h4>
+              {pending.map((o) => (
+                <button key={o.id} type="button" className="cooking-sim-ticket" onClick={() => setPopupHidden(false)}>
+                  <b>#{o.displayNo}</b> 추천 {o.recommend?.minutes}분
+                  <span className="muted">
+                    {o.autoAction === 'ACCEPT' ? ' · 자동 접수 대기' : o.autoAction === 'REJECT' ? ' · 자동 거절 대기' : ' · 직접 처리'}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="cooking-sim-lane">
+              <h4>조리 중 {cooking.length}건</h4>
+              {cooking.map((o) => (
+                <div key={o.id} className="cooking-sim-ticket is-accept">
+                  <b>#{o.displayNo}</b> {o.cookMinutes}분 <span className="muted">· {OUTCOME_LABEL[o.outcome!]}</span>
+                </div>
+              ))}
+            </div>
+            <div className="cooking-sim-lane">
+              <h4>거절 {rejected.length}건</h4>
+              {rejected.map((o) => (
+                <div key={o.id} className="cooking-sim-ticket is-reject">
+                  <b>#{o.displayNo}</b> {o.rejectReason}{' '}
+                  <span className="muted">
+                    · {OUTCOME_LABEL[o.outcome!]} (조리 중 {o.cookingOrderCount}건)
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {running && !popupHidden && pending.length > 0 && (
+              <NewOrderPopup
+                orders={pending}
+                onAccept={(id, minutes) => settle(id, 'ACCEPT', minutes)}
+                onReject={(id) => settle(id, 'REJECT')}
+                onLater={() => setPopupHidden(true)}
+                onSimulatedHold={onHold}
+              />
+            )}
+          </div>
         </>
       )}
     </section>
