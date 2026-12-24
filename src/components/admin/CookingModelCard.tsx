@@ -5,16 +5,26 @@ import { apiErrorMessage } from '../../utils/apiError'
 const SOURCE_LABEL: Record<CookingSource, string> = { REAL: '실제', DEMO: '시연' }
 const STATUS_LABEL: Record<CookingModel['status'], string> = { ACTIVE: '교체', REJECTED: '유지', RETIRED: '이전' }
 
+// 시연 데이터: 가짜 가게가 AI 예측보다 몇 분 느린지. 0 = 바꿀 이유 없는 대조군
+const SHIFTS = [
+  { value: 6, label: '6분 느린 가게' },
+  { value: 3, label: '3분 느린 가게' },
+  { value: 0, label: '차이 없음(대조군)' },
+  { value: -4, label: '4분 빠른 가게' },
+]
+
 const pct = (v: number) => `${Math.round(v * 100)}%`
 const time = (iso: string) => iso.slice(11, 16)
 
-// 조리 시간 모델 (DUDU-116 노트북 07, V30): 조리 완료가 30건 쌓이면 서버가 자동 재학습
+// 조리 시간 모델 (DUDU-116 노트북 07, V30): 실제는 점주 조리 완료가 30건 쌓이면 서버가 자동 재학습
+// 시연은 [시연 데이터로 재학습]: 서버가 가짜 완료 30건을 만들어 같은 방식으로 실제 재학습 (실제 모델은 그대로)
 // 앞 70% 로 보정 학습 → 뒤 30% 로 기존·후보 비교 → MAE·Pinball 이 나아지고 P75 완료율이 괜찮으면 교체, 아니면 유지
 export default function CookingModelCard() {
   const [status, setStatus] = useState<CookingModelStatus | null>(null)
   const [busy, setBusy] = useState<CookingSource | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  const [shift, setShift] = useState(6)
 
   const load = useCallback(() => {
     cookingModelApi
@@ -34,13 +44,12 @@ export default function CookingModelCard() {
     setBusy(source)
     setError(null)
     setDone(null)
-    cookingModelApi
-      .retrain(source)
+    ;(source === 'DEMO' ? cookingModelApi.retrainDemo(shift) : cookingModelApi.retrain(source))
       .then((m) =>
         setDone(
           m.status === 'ACTIVE'
-            ? `${SOURCE_LABEL[source]} 모델 교체 · MAE ${m.oldMae.toFixed(1)} → ${m.newMae.toFixed(1)}분`
-            : `${SOURCE_LABEL[source]} 모델 유지 · 검증에서 나아지지 않았어요`,
+            ? `${SOURCE_LABEL[source]} 모델 교체 · 검증 ${m.gateCount}건 MAE ${m.oldMae.toFixed(1)} → ${m.newMae.toFixed(1)}분`
+            : `${SOURCE_LABEL[source]} 모델 유지 · 검증 ${m.gateCount}건 MAE ${m.oldMae.toFixed(1)} → ${m.newMae.toFixed(1)}분, 교체 조건 미달`,
         ),
       )
       .catch((e) => setError(apiErrorMessage(e, '재학습하지 못했어요')))
@@ -57,27 +66,54 @@ export default function CookingModelCard() {
     <section className="card cooking-model">
       <div className="between">
         <h3>조리 시간 모델</h3>
-        <span className="muted">완료 {status?.autoMinimum ?? 30}건마다 자동 재학습</span>
+        <span className="muted">실제: 점주 조리 완료 {status?.autoMinimum ?? 30}건마다 자동 재학습</span>
       </div>
       <div className="cooking-model-sources">
-        {(status?.sources ?? []).map((s) => (
-          <div key={s.source} className="cooking-model-source">
-            <div>
-              <strong>{SOURCE_LABEL[s.source]}</strong> <code>{s.activeVersion}</code>
-              <p className="muted">
-                새 완료 {s.pendingCount} / {status?.autoMinimum}건
-              </p>
+        {(status?.sources ?? []).map((s) =>
+          s.source === 'DEMO' ? (
+            <div key={s.source} className="cooking-model-source">
+              <div>
+                <strong>시연</strong> <code>{s.activeVersion}</code>
+                <p className="muted">시연 데이터 30건(예측 + 가게 차이 + 잡음)으로 재학습</p>
+              </div>
+              <div className="cooking-model-demo">
+                <select
+                  className="cooking-model-select"
+                  value={shift}
+                  disabled={busy !== null}
+                  onChange={(e) => setShift(Number(e.target.value))}
+                  aria-label="시연 가게 차이"
+                >
+                  {SHIFTS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => retrain('DEMO')}>
+                  {busy === 'DEMO' ? '학습 중…' : '시연 데이터로 재학습'}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline"
-              disabled={busy !== null || s.pendingCount < (status?.manualMinimum ?? 15)}
-              onClick={() => retrain(s.source)}
-            >
-              {busy === s.source ? '학습 중…' : '지금 재학습'}
-            </button>
-          </div>
-        ))}
+          ) : (
+            <div key={s.source} className="cooking-model-source">
+              <div>
+                <strong>{SOURCE_LABEL[s.source]}</strong> <code>{s.activeVersion}</code>
+                <p className="muted">
+                  점주 조리 완료 {s.pendingCount} / {status?.autoMinimum}건
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                disabled={busy !== null || s.pendingCount < (status?.manualMinimum ?? 15)}
+                onClick={() => retrain(s.source)}
+              >
+                {busy === s.source ? '학습 중…' : '지금 재학습'}
+              </button>
+            </div>
+          ),
+        )}
       </div>
       {done && <p className="cooking-model-done">{done}</p>}
       {latest && (

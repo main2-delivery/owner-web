@@ -64,6 +64,9 @@ export const cookingModelApi = {
   status: () => client.get<ApiResponse<CookingModelStatus>>('/owner/admin/cooking-models').then((r) => r.data.data),
   retrain: (source: CookingSource) =>
     client.post<ApiResponse<CookingModel>>('/owner/admin/cooking-models/retrain', { source }).then((r) => r.data.data),
+  // 시연 모델만: 가짜 완료 30건(시연 예측 + 가게 차이 + 잡음)으로 실제 재학습
+  retrainDemo: (shift: number) =>
+    client.post<ApiResponse<CookingModel>>('/owner/admin/cooking-models/retrain-demo', { shift }).then((r) => r.data.data),
   simulationStores: () =>
     client
       .get<ApiResponse<CookingSimulationStore[]>>('/owner/admin/cooking-simulation/stores')
