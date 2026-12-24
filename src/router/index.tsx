@@ -26,6 +26,7 @@ import RequireAdmin from '../components/auth/RequireAdmin'
 import AdminLayout from '../components/admin/AdminLayout'
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
 import AdminControlPage from '../pages/admin/AdminControlPage'
+import AdminCookingPage from '../pages/admin/AdminCookingPage'
 import AdminActivityLogPage from '../pages/admin/AdminActivityLogPage'
 import AdminChurnPage from '../pages/admin/AdminChurnPage'
 import AdminMonitoringPage from '../pages/admin/AdminMonitoringPage'
@@ -73,6 +74,7 @@ export const router = createBrowserRouter([
             children: [
               { path: '/admin', element: <AdminDashboardPage /> },
               { path: '/admin/control', element: <AdminControlPage /> },
+              { path: '/admin/cooking', element: <AdminCookingPage /> },
               { path: '/admin/logs', element: <AdminActivityLogPage /> },
               { path: '/admin/churn', element: <AdminChurnPage /> },
               { path: '/admin/monitoring', element: <AdminMonitoringPage /> },
