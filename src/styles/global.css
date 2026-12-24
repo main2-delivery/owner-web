@@ -764,6 +764,8 @@ body { background: #f4efec; font-size: 14px; }
 .cooking-model-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 .cooking-model-source p { margin: 2px 0 0; }
 .cooking-model-source code { font-size: 12px; }
+.cooking-model-demo { display: flex; gap: 6px; align-items: center; }
+.cooking-model-select { height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 12px; }
 .cooking-model-done { margin: 4px 0; font-weight: 700; color: var(--primary); }
 .cooking-model-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
 .cooking-model-table th, .cooking-model-table td { padding: 4px 2px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
