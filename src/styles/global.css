@@ -772,6 +772,30 @@ body { background: #f4efec; font-size: 14px; }
 .cooking-model-status.is-rejected { background: #f3f3f3; color: #666; }
 .cooking-model-status.is-retired { background: #eef2ff; color: #4a5bd1; }
 
+/* 재학습 전후 MAE 막대 (DUDU-116) */
+.cooking-model-bars { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.cooking-model-bar { display: grid; grid-template-columns: 56px 1fr 52px; align-items: center; gap: 8px; font-size: 12px; }
+.cooking-model-bar-track { height: 12px; border-radius: 6px; background: #f1f2f4; overflow: hidden; }
+.cooking-model-bar-fill { height: 100%; border-radius: 6px; background: #b8bec8; }
+.cooking-model-bar-fill.is-new { background: var(--primary); }
+.cooking-model-bar strong { text-align: right; }
+
+/* 조리 시간 시뮬레이터 (DUDU-116) */
+.cooking-sim { margin-top: 16px; }
+.cooking-sim-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.cooking-sim-controls select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.cooking-sim-modes { display: flex; gap: 4px; }
+.cooking-sim-chart { width: 100%; max-width: 760px; display: block; }
+.cooking-sim-grid { stroke: #eceef1; stroke-width: 1; }
+.cooking-sim-axis { font-size: 11px; fill: #8a8f98; }
+.cooking-sim-limit { stroke: #d64545; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.cooking-sim-limit-text { font-size: 11px; fill: #d64545; font-weight: 700; }
+.cooking-sim-line { fill: none; stroke: #c3c8d0; stroke-width: 2; }
+.cooking-sim-dot { stroke: #fff; stroke-width: 2; }
+.cooking-sim-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; margin: 4px 0; }
+.cooking-sim-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.cooking-sim-summary { margin: 6px 0 2px; font-weight: 700; font-size: 15px; }
+
 /* 운영 인사이트 카드 (DUDU-131) */
 .insight-meta { display: flex; align-items: center; gap: 10px; }
 .insight-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: insight; }

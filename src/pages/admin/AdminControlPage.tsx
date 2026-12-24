@@ -6,6 +6,7 @@ import DispatchStrategyCard from '../../components/admin/DispatchStrategyCard'
 import WeatherCard from '../../components/admin/WeatherCard'
 import SimulationSpeedCard from '../../components/admin/SimulationSpeedCard'
 import CookingModelCard from '../../components/admin/CookingModelCard'
+import CookingSimulatorCard from '../../components/admin/CookingSimulatorCard'
 import DispatchCompareCard from '../../components/admin/DispatchCompareCard'
 import { useRobotControl } from '../../hooks/admin/useRobotControl'
 import { ROBOT_STATUS, robotColor } from '../../constants/admin'
@@ -89,6 +90,7 @@ export default function AdminControlPage() {
         </div>
       </div>
 
+      <CookingSimulatorCard />
       <DispatchCompareCard />
     </div>
   )

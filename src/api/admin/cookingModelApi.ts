@@ -29,8 +29,47 @@ export interface CookingModelStatus {
   recent: CookingModel[]
 }
 
+// 관리자 조리 시간 시뮬레이터 (DUDU-116): 주문을 만들지 않고 조리 중 0~15건일 때 예측·판정만 계산
+export type KitchenModeName = 'MANUAL' | 'AUTO' | 'BUSY'
+export type CookingDecision = 'MANUAL' | 'AUTO_ELIGIBLE' | 'REVIEW' | 'RESTRICTED'
+
+export interface CookingSimulationPoint {
+  cookingOrderCount: number
+  p50: number
+  p75: number
+  displayMinutes: number
+  decision: CookingDecision
+  source: 'MODEL' | 'STATS'
+}
+
+export interface CookingSimulation {
+  storeId: number
+  storeName: string
+  mode: KitchenModeName
+  menuCount: number
+  modelVersion: string | null
+  elapsedMillis: number
+  autoLimit: number
+  concurrentLimit: number
+  points: CookingSimulationPoint[]
+}
+
+export interface CookingSimulationStore {
+  storeId: number
+  storeName: string
+  category: string
+}
+
 export const cookingModelApi = {
   status: () => client.get<ApiResponse<CookingModelStatus>>('/owner/admin/cooking-models').then((r) => r.data.data),
   retrain: (source: CookingSource) =>
     client.post<ApiResponse<CookingModel>>('/owner/admin/cooking-models/retrain', { source }).then((r) => r.data.data),
+  simulationStores: () =>
+    client
+      .get<ApiResponse<CookingSimulationStore[]>>('/owner/admin/cooking-simulation/stores')
+      .then((r) => r.data.data),
+  simulate: (storeId: number, mode: KitchenModeName, menuCount: number) =>
+    client
+      .get<ApiResponse<CookingSimulation>>('/owner/admin/cooking-simulation', { params: { storeId, mode, menuCount } })
+      .then((r) => r.data.data),
 }
