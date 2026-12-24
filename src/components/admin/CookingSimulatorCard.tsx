@@ -12,8 +12,8 @@ import type { Order } from '../../types/order'
 
 const MODES: { value: KitchenModeName; label: string; help: string }[] = [
   { value: 'MANUAL', label: '기본', help: '추천 시간만 보여 주고, 관리자가 직접 접수·거절해요' },
-  { value: 'AUTO', label: '자동 접수', help: '추천 60분 이하는 5초 뒤 자동 접수, 넘으면 직접 확인해요' },
-  { value: 'BUSY', label: '바쁨', help: '넉넉한 시간으로 5초 뒤 자동 접수, 조리 중 10건 이상·60분 초과는 10초 뒤 자동 거절해요' },
+  { value: 'AUTO', label: '자동 접수', help: '조리 중 10건까지 5초 뒤 자동 접수, 그 뒤(또는 60분 초과)는 관리자가 직접 접수·거절해요' },
+  { value: 'BUSY', label: '바쁨', help: '조리 중 10건까지 5초 뒤 자동 접수, 그 뒤(또는 60분 초과)는 10초 뒤 자동 거절해요' },
 ]
 
 const ARRIVE_MS = 2500 // 2.5초마다 새 주문
@@ -66,6 +66,17 @@ function makeOrder(no: number, cooking: number, sim: CookingSimulation): SimOrde
   }
 }
 
+// 접수·거절 처리된 주문
+function finish(o: SimOrder, outcome: Outcome, minutes?: number): SimOrder {
+  return {
+    ...o,
+    status: outcome.endsWith('ACCEPT') ? 'COOKING' : 'REJECTED',
+    outcome,
+    cookMinutes: minutes ?? o.recommend?.minutes,
+    rejectReason: outcome === 'AUTO_REJECT' ? '주문 폭주' : outcome === 'REJECT' ? '관리자 거절' : undefined,
+  }
+}
+
 // 관리자 조리 시간 시뮬레이터 (DUDU-116): [시작]을 누르면 2.5초마다 가짜 주문이 들어오고
 // 실제 점주 화면과 같은 팝업에서 접수·거절하거나, 모드 규칙대로 자동 접수·자동 거절되는 걸 확인
 // 예측·판정은 서버가 실제 규칙(AI 예측 → CookingPolicy)으로 계산. 주문·DB는 만들지 않음
@@ -92,19 +103,7 @@ export default function CookingSimulatorCard() {
   }, [])
 
   const settle = useCallback((id: number, outcome: Outcome, minutes?: number) => {
-    setOrders((list) =>
-      list.map((o) =>
-        o.id === id && o.status === 'PENDING'
-          ? {
-              ...o,
-              status: outcome.endsWith('ACCEPT') ? 'COOKING' : 'REJECTED',
-              outcome,
-              cookMinutes: minutes ?? o.recommend?.minutes,
-              rejectReason: outcome === 'AUTO_REJECT' ? '주문 폭주' : outcome === 'REJECT' ? '관리자 거절' : undefined,
-            }
-          : o,
-      ),
-    )
+    setOrders((list) => list.map((o) => (o.id === id && o.status === 'PENDING' ? finish(o, outcome, minutes) : o)))
   }, [])
 
   // 2.5초마다 주문 1건. 조리 중 건수는 그 순간 접수된 주문 수
@@ -123,17 +122,32 @@ export default function CookingSimulatorCard() {
 
   // 자동 처리: 예정 시각이 지났고 관리자가 멈추지 않은 주문 (실제 서버가 하는 일을 화면에서 그대로)
   useEffect(() => {
-    if (!running) return
+    if (!running || !sim) return
     const timer = window.setInterval(() => {
       const now = Date.now()
-      orders.forEach((o) => {
-        if (o.status === 'PENDING' && o.autoAction && o.autoActionAt && !held.has(o.id) && new Date(o.autoActionAt).getTime() <= now) {
-          settle(o.id, o.autoAction === 'ACCEPT' ? 'AUTO_ACCEPT' : 'AUTO_REJECT')
-        }
+      setOrders((list) => {
+        // 접수 직전에 지금 조리 중 건수를 다시 셈 (서버 NewOrderCookingFlow.run 과 같음). 같은 순간 여러 건이면 차례로 셈
+        let cooking = list.filter((o) => o.status === 'COOKING').length
+        let changed = false
+        const next = list.map((o): SimOrder => {
+          const due = o.status === 'PENDING' && o.autoAction && o.autoActionAt && !held.has(o.id) && new Date(o.autoActionAt).getTime() <= now
+          if (!due) return o
+          changed = true
+          if (o.autoAction === 'REJECT') return finish(o, 'AUTO_REJECT')
+          if (cooking >= sim.concurrentLimit) {
+            // 판정 뒤 5초 사이 10건이 참: 바쁨 → 자동 거절, 자동 접수 → 관리자가 선택 (카운트다운 없어짐)
+            if (sim.mode === 'BUSY') return finish({ ...o, cookingOrderCount: cooking }, 'AUTO_REJECT')
+            return { ...o, autoAction: undefined, autoActionAt: undefined, cookingOrderCount: cooking,
+              recommend: o.recommend && { ...o.recommend, decision: 'REVIEW' } }
+          }
+          cooking += 1
+          return finish(o, 'AUTO_ACCEPT')
+        })
+        return changed ? next : list
       })
     }, 200)
     return () => window.clearInterval(timer)
-  }, [running, orders, held, settle])
+  }, [running, sim, held])
 
   const start = () => {
     if (storeId === null) return
