@@ -12,15 +12,16 @@ interface Props {
   onAccept: (id: number, minutes: number) => void
   onReject: (id: number) => void
   onLater: () => void
+  onSimulatedHold?: (orderId: number) => void // 관리자 시뮬레이터(DUDU-116)의 가짜 주문: 서버 대신 여기로 멈춤 알림
 }
 
-export default function NewOrderPopup({ orders, onAccept, onReject, onLater }: Props) {
+export default function NewOrderPopup({ orders, onAccept, onReject, onLater, onSimulatedHold }: Props) {
   const [order] = orders
   // 슬라이더 값은 "어느 주문에서 고른 값인지"와 같이 기억한다 → 20초 반복 알림으로 다시 그려져도 유지,
   // 다음 주문으로 넘어가면 서버 추천 시간(DUDU-118), 없으면 기본값(20분)부터
   const [picked, setPicked] = useState<{ orderId: number; minutes: number } | null>(null)
   // 자동 접수·거절까지 남은 시간 (DUDU-118·119). 거절을 누르거나 시간을 바꾸면 서버 예약을 멈추고 점주가 직접 처리
-  const { countdown, held, hold } = useAutoAction(order)
+  const { countdown, held, hold } = useAutoAction(order, onSimulatedHold)
   if (!order) return null
   const review = order.recommend?.decision === 'REVIEW' && order.status === 'PENDING'
   const recommended = order.recommend ? toCookMinutesStep(order.recommend.minutes) : undefined
