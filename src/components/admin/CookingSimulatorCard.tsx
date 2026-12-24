@@ -17,7 +17,7 @@ const MODES: { value: KitchenModeName; label: string; help: string }[] = [
 ]
 
 const ARRIVE_MS = 2500 // 2.5초마다 새 주문
-const MAX_COUNT = 15 // 서버가 계산해 준 조리 중 건수 (넘으면 15건 값)
+const MAX_COUNT = 20 // 서버가 계산해 준 조리 중 건수 (넘으면 20건 값)
 
 type Outcome = 'AUTO_ACCEPT' | 'ACCEPT' | 'AUTO_REJECT' | 'REJECT'
 
