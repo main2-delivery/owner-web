@@ -50,6 +50,9 @@ export default function CookingModelCard() {
       })
   }
 
+  const latest = status?.recent[0] ?? null
+  const barMax = latest ? Math.max(latest.oldMae, latest.newMae, 0.1) : 1
+
   return (
     <section className="card cooking-model">
       <div className="between">
@@ -77,6 +80,31 @@ export default function CookingModelCard() {
         ))}
       </div>
       {done && <p className="cooking-model-done">{done}</p>}
+      {latest && (
+        <div className="cooking-model-bars" title={`${latest.baseVersion} → ${latest.version} · 같은 검증 주문 ${latest.gateCount}건`}>
+          <div className="between">
+            <strong>
+              최근 재학습 · {SOURCE_LABEL[latest.source]} {STATUS_LABEL[latest.status]}
+            </strong>
+            <span className="muted">평균 오차(분) · 작을수록 정확</span>
+          </div>
+          {[
+            { label: '기존', mae: latest.oldMae, isNew: false },
+            { label: '새 모델', mae: latest.newMae, isNew: true },
+          ].map((b) => (
+            <div key={b.label} className="cooking-model-bar">
+              <span>{b.label}</span>
+              <div className="cooking-model-bar-track">
+                <div
+                  className={`cooking-model-bar-fill${b.isNew ? ' is-new' : ''}`}
+                  style={{ width: `${Math.max(2, (b.mae / barMax) * 100)}%` }}
+                />
+              </div>
+              <strong>{b.mae.toFixed(1)}분</strong>
+            </div>
+          ))}
+        </div>
+      )}
       {error && <p className="notice">{error}</p>}
       {status && status.recent.length > 0 && (
         <table className="cooking-model-table">
