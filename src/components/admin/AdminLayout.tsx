@@ -10,6 +10,7 @@ import { logout, useAuth } from '../../hooks/auth/useAuth'
 const ADMIN_NAV = [
   { to: '/admin', label: '대시보드', icon: 'dashboard' },
   { to: '/admin/control', label: '관제', icon: 'control' },
+  { to: '/admin/cooking', label: '조리 시간', icon: 'cooking' },
   { to: '/admin/logs', label: '행동 로그', icon: 'logs' },
   { to: '/admin/churn', label: '이탈 예측', icon: 'churn' },
   { to: '/admin/monitoring', label: '모니터링', icon: 'monitoring' },
@@ -37,6 +38,13 @@ function AdminIcon({ name }: { name: (typeof ADMIN_NAV)[number]['icon'] }) {
           <circle cx="9" cy="8" r="3.2" />
           <path d="M3.5 19c.6-3.2 2.8-5 5.5-5 1.4 0 2.6.4 3.6 1.2" />
           <path d="M16 13l5 5M21 13l-5 5" />
+        </svg>
+      )
+    case 'cooking':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l3 2M10 2h4" />
         </svg>
       )
     case 'control':

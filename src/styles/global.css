@@ -779,9 +779,31 @@ body { background: #f4efec; font-size: 14px; }
 .cooking-model-bar-fill { height: 100%; border-radius: 6px; background: #b8bec8; }
 .cooking-model-bar-fill.is-new { background: var(--primary); }
 .cooking-model-bar strong { text-align: right; }
+.cooking-model-bars.is-wide .cooking-model-bar { grid-template-columns: 88px 1fr 52px; font-size: 13px; }
 
 /* 조리 시간 시뮬레이터 (DUDU-116): 가짜 주문이 들어오고 실제 팝업으로 접수·거절 */
-.cooking-sim { margin-top: 16px; }
+.cooking-sim { margin-top: 0; }
+/* 조리 시간 페이지 (DUDU-116): 시뮬레이터 아래 모델 학습 설명 + 재학습 현황 */
+.cooking-page-model { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-top: 16px; align-items: start; }
+.cooking-train { display: flex; flex-direction: column; gap: 14px; }
+.cooking-train-steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cooking-train-steps li { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+.cooking-train-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cooking-train-kpis div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: #f6f7f9; border-radius: 10px; font-size: 13px; }
+.cooking-train-kpis strong { font-size: 22px; }
+.cooking-train-kpis .is-good { color: #1a7f45; }
+.cooking-train-features { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cooking-train-features span { padding: 3px 8px; border-radius: 999px; background: #f6f7f9; font-size: 12px; }
+.cooking-exp { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.cooking-exp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.cooking-exp-grid h4 { margin: 0 0 6px; font-size: 14px; }
+.cooking-exp .table td, .cooking-exp .table th { font-size: 13px; padding: 6px 8px; }
+.cooking-exp .table tr.is-current td { background: #fff4ec; font-weight: 600; }
+.cooking-exp .is-good { color: #1a7f45; }
+.cooking-exp .is-bad { color: #d64545; }
+.cooking-exp-verdict { margin: 6px 0 0; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: #f6f7f9; }
+.cooking-exp-summary { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+@media (max-width: 1100px) { .cooking-page-model, .cooking-train-steps, .cooking-train-kpis, .cooking-exp-grid { grid-template-columns: minmax(0, 1fr); } }
 .cooking-sim-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 4px; }
 .cooking-sim-controls select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; max-width: 280px; }
 .cooking-sim-modes { display: flex; gap: 4px; }
