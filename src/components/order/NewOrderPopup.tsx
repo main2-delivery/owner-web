@@ -5,7 +5,7 @@ import Button from '../common/Button'
 import CookMinutesSlider from './CookMinutesSlider'
 import { COOK_MINUTES, toCookMinutesStep } from '../../constants/order'
 import { formatWon } from '../../utils/format'
-import { useAutoAction } from '../../hooks/order/useAutoAction'
+import { useAutoAction, usePredictionWait } from '../../hooks/order/useAutoAction'
 
 interface Props {
   orders: Order[] // 접수 대기 중인 주문 전체. 첫 번째를 보여준다
@@ -22,10 +22,15 @@ export default function NewOrderPopup({ orders, onAccept, onReject, onLater, onS
   const [picked, setPicked] = useState<{ orderId: number; minutes: number } | null>(null)
   // 자동 접수·거절까지 남은 시간 (DUDU-118·119). 거절을 누르거나 시간을 바꾸면 서버 예약을 멈추고 점주가 직접 처리
   const { countdown, held, hold } = useAutoAction(order, onSimulatedHold)
+  const calculating = usePredictionWait(order)
   if (!order) return null
   const review = order.recommend?.decision === 'REVIEW' && order.status === 'PENDING'
+  // 매장 모델의 확정 시간은 슬라이더 단위로 바꾸지 않는다.
+  const fixed = order.recommend?.learned === true
   const recommended = order.recommend ? toCookMinutesStep(order.recommend.minutes) : undefined
-  const minutes = picked?.orderId === order.id ? picked.minutes : (recommended ?? COOK_MINUTES.default)
+  const minutes = fixed && order.recommend
+    ? order.recommend.minutes
+    : picked?.orderId === order.id ? picked.minutes : (recommended ?? COOK_MINUTES.default)
 
   return (
     <Modal width={560}>
@@ -81,16 +86,25 @@ export default function NewOrderPopup({ orders, onAccept, onReject, onLater, onS
         <strong>{formatWon(order.totalPrice)}</strong>
       </div>
 
-      <CookMinutesSlider
-        value={minutes}
-        recommended={recommended}
-        onChange={(m) => {
-          hold()
-          setPicked({ orderId: order.id, minutes: m })
-        }}
-      />
-      <Button block onClick={() => onAccept(order.id, minutes)}>
-        {countdown ? `지금 ${minutes}분으로 접수` : `${minutes}분으로 접수`}
+      {calculating ? (
+        <div className="cook-fixed" role="status">AI 조리시간 계산 중…</div>
+      ) : fixed ? (
+        <div className="cook-fixed" role="status">
+          <span>AI 예상 조리시간</span>
+          <strong>약 {minutes}분</strong>
+        </div>
+      ) : (
+        <CookMinutesSlider
+          value={minutes}
+          recommended={recommended}
+          onChange={(m) => {
+            hold()
+            setPicked({ orderId: order.id, minutes: m })
+          }}
+        />
+      )}
+      <Button block disabled={calculating} onClick={() => onAccept(order.id, minutes)}>
+        {calculating ? '수락 대기 중' : fixed ? (countdown ? '지금 수락' : '수락') : countdown ? `지금 ${minutes}분으로 접수` : `${minutes}분으로 접수`}
       </Button>
       <div className="popup-footer">
         <Button

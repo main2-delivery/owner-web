@@ -6,6 +6,18 @@ import type { Order } from '../../types/order'
 // 실제 처리는 서버가 함 (화면은 보여 주기만). hold(): 점주가 팝업을 건드림 → 서버 예약 멈춤, 직접 처리
 export const AUTO_ACTION_SECONDS = { ACCEPT: 5, REJECT: 10 } as const // 서버 ddip.kitchen.auto-*-delay 와 같은 값 (막대 길이용)
 
+// 최초 SSE에는 매장 모델의 예측이 아직 없을 수 있다. 서버가 알려 준 대기 시간만큼만 수락을 막는다.
+export function usePredictionWait(order?: Order & { predictionDeadline?: number }) {
+  const deadline = order?.status === 'PENDING' && !order.recommend ? order.predictionDeadline : undefined
+  const [expired, setExpired] = useState<number>()
+  useEffect(() => {
+    if (!deadline) return
+    const timer = window.setTimeout(() => setExpired(deadline), Math.max(0, deadline - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [deadline])
+  return deadline != null && deadline !== expired && deadline > Date.now()
+}
+
 // onSimulatedHold: 관리자 시뮬레이터(DUDU-116)의 가짜 주문 → 서버 대신 시뮬레이터에 멈춤을 알림
 export function useAutoAction(order?: Order, onSimulatedHold?: (orderId: number) => void) {
   const kind = order?.status === 'PENDING' ? order.autoAction : undefined
