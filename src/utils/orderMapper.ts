@@ -10,7 +10,7 @@ const hhmm = (iso: string | null) => {
 }
 
 // owner-server 주문서 → 주문판 화면 Order. 조리 예상 시간은 서버에 저장된 값 (DUDU-86)
-export function toOrder(res: OwnerOrderResponse): Order {
+export function toOrder(res: OwnerOrderResponse): Order & { predictionDeadline?: number } {
   const ordered = new Date(res.orderedAt)
   const ymd = `${ordered.getFullYear()}${String(ordered.getMonth() + 1).padStart(2, '0')}${String(ordered.getDate()).padStart(2, '0')}`
   return {
@@ -36,9 +36,17 @@ export function toOrder(res: OwnerOrderResponse): Order {
     cookMinutes: res.cookingMinutes ?? undefined,
     readyAt: res.estimatedReadyAt ?? undefined,
     rejectReason: res.cancelReason ?? undefined,
+    predictionDeadline: res.predictionWaitMillis && res.predictionWaitMillis > 0
+      ? Date.now() + res.predictionWaitMillis
+      : undefined,
     recommend:
       res.recommendedMinutes != null && res.recommendDecision && res.recommendSource
-        ? { minutes: res.recommendedMinutes, decision: res.recommendDecision, source: res.recommendSource }
+        ? {
+            minutes: res.recommendedMinutes,
+            decision: res.recommendDecision,
+            source: res.recommendSource,
+            learned: res.storeLearned === true,
+          }
         : undefined,
     autoAccepted: res.acceptedKind === 'AUTO',
     cookingOrderCount: res.cookingOrderCount ?? undefined,

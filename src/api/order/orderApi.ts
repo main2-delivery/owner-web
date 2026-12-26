@@ -26,6 +26,9 @@ export interface OwnerOrderResponse {
   items: { menuName: string; unitPrice: number; quantity: number }[]
   // 조리 시간 추천 (DUDU-118). 예측이 없으면 null
   recommendedMinutes?: number | null
+  // 매장 학습 적용 주문 (DUDU-116 매장별 학습)
+  storeLearned?: boolean
+  predictionWaitMillis?: number | null
   recommendDecision?: 'MANUAL' | 'AUTO_ELIGIBLE' | 'REVIEW' | 'RESTRICTED' | null
   recommendSource?: 'MODEL' | 'STATS' | 'NONE' | null
   acceptedKind?: 'MANUAL' | 'AUTO' | null // AUTO: 서버 자동 접수 (DUDU-119)
