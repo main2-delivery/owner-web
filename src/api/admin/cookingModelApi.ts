@@ -29,7 +29,7 @@ export interface CookingModelStatus {
   recent: CookingModel[]
 }
 
-// 관리자 조리 시간 시뮬레이터 (DUDU-116): 주문을 만들지 않고 조리 중 0~15건일 때 예측·판정만 계산
+// 관리자 조리 시간 시뮬레이터 (DUDU-116): 주문을 만들지 않고 조리 중 0~20건일 때 예측·판정만 계산
 export type KitchenModeName = 'MANUAL' | 'AUTO' | 'BUSY'
 export type CookingDecision = 'MANUAL' | 'AUTO_ELIGIBLE' | 'REVIEW' | 'RESTRICTED'
 
@@ -40,6 +40,33 @@ export interface CookingSimulationPoint {
   displayMinutes: number
   decision: CookingDecision
   source: 'MODEL' | 'STATS'
+  learned?: boolean // 매장 모델로 예측 (DUDU-116 매장별 학습)
+}
+
+// 매장별 학습 기록 1건 (V34). 점수는 같은 검증 주문에서 기존 모델·후보 모델
+export interface CookingStoreModel {
+  version: string
+  baseVersion: string
+  status: 'ACTIVE' | 'REJECTED' | 'RETIRED'
+  trainCount: number
+  gateCount: number
+  oldMae: number
+  newMae: number
+  oldPinball: number
+  newPinball: number
+  oldCoverage: number
+  newCoverage: number
+  trainSeconds: number
+  createdAt: string
+  activatedAt: string | null
+}
+
+export interface CookingStoreLearning {
+  pending: number // 마지막 매장 학습 이후 직접 접수·조리 완료 건수
+  required: number // 30
+  training: boolean // 선택한 매장과 출처의 학습 실행 여부
+  active: CookingStoreModel | null // 지금 적용 중인 매장 모델
+  latest: CookingStoreModel | null // 마지막 학습 기록 (탈락 포함)
 }
 
 export interface CookingSimulation {
@@ -52,6 +79,8 @@ export interface CookingSimulation {
   autoLimit: number
   concurrentLimit: number
   points: CookingSimulationPoint[]
+  dataSource?: 'real' | 'demo'
+  store?: CookingStoreLearning | null
 }
 
 export interface CookingSimulationStore {
@@ -71,8 +100,24 @@ export const cookingModelApi = {
     client
       .get<ApiResponse<CookingSimulationStore[]>>('/owner/admin/cooking-simulation/stores')
       .then((r) => r.data.data),
-  simulate: (storeId: number, mode: KitchenModeName, menuCount: number) =>
+  // source: real(실제 모델) / demo(시연 모델). 주문을 만들지 않고 예측만
+  simulate: (storeId: number, mode: KitchenModeName, menuCount: number, source?: 'real' | 'demo', signal?: AbortSignal) =>
     client
-      .get<ApiResponse<CookingSimulation>>('/owner/admin/cooking-simulation', { params: { storeId, mode, menuCount } })
+      .get<ApiResponse<CookingSimulation>>('/owner/admin/cooking-simulation', {
+        params: { storeId, mode, menuCount, source }, signal,
+      })
+      .then((r) => r.data.data),
+  storeLearning: (storeId: number, source: 'real' | 'demo', signal: AbortSignal) =>
+    client
+      .get<ApiResponse<CookingStoreLearning>>(`/owner/admin/cooking-simulation/stores/${storeId}/learning`, {
+        params: { source }, signal,
+      })
+      .then((r) => r.data.data),
+  // 매장 학습 지금 실행: 마지막 학습 이후 직접 접수·완료 30건 필요. 통과하면 이 매장만 교체
+  learnStore: (storeId: number, source: 'real' | 'demo') =>
+    client
+      .post<ApiResponse<CookingStoreLearning>>(`/owner/admin/cooking-simulation/stores/${storeId}/learning`, null, {
+        params: { source },
+      })
       .then((r) => r.data.data),
 }

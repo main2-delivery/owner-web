@@ -8,12 +8,13 @@ import {
 import { apiErrorMessage } from '../../utils/apiError'
 import { AUTO_ACTION_SECONDS } from '../../hooks/order/useAutoAction'
 import NewOrderPopup from '../order/NewOrderPopup'
+import StoreForecast from './StoreForecast'
 import type { Order } from '../../types/order'
 
 const MODES: { value: KitchenModeName; label: string; help: string }[] = [
   { value: 'MANUAL', label: '기본', help: '추천 시간만 보여 주고, 관리자가 직접 접수·거절해요' },
-  { value: 'AUTO', label: '자동 접수', help: '조리 중 10건까지 5초 뒤 자동 접수, 그 뒤(또는 60분 초과)는 관리자가 직접 접수·거절해요' },
-  { value: 'BUSY', label: '바쁨', help: '조리 중 10건까지 5초 뒤 자동 접수, 그 뒤(또는 60분 초과)는 10초 뒤 자동 거절해요' },
+  { value: 'AUTO', label: '자동 접수', help: '조리 중 10건 미만이면 5초 뒤 자동 접수, 10건 이상이거나 60분 초과면 관리자가 직접 접수·거절해요' },
+  { value: 'BUSY', label: '바쁨', help: '조리 중 10건 미만이면 5초 뒤 자동 접수, 10건 이상이거나 60분 초과면 10초 뒤 자동 거절해요' },
 ]
 
 const ARRIVE_MS = 2500 // 2.5초마다 새 주문
@@ -59,7 +60,13 @@ function makeOrder(no: number, cooking: number, sim: CookingSimulation): SimOrde
     deliveryAddress: '시뮬레이션',
     history: { orderedAt: clock() },
     elapsedMinutes: 0,
-    recommend: { minutes: point.displayMinutes, decision: point.decision, source: point.source },
+    recommend: {
+      minutes: point.displayMinutes,
+      decision: point.decision,
+      source: point.source,
+      // 매장 학습 적용 매장 (DUDU-116): 점주 화면과 같이 슬라이더 없이 수락·거절만
+      learned: point.learned === true,
+    },
     cookingOrderCount: cooking,
     autoAction,
     autoActionAt: at,
@@ -85,12 +92,62 @@ export default function CookingSimulatorCard() {
   const [storeId, setStoreId] = useState<number | null>(null)
   const [mode, setMode] = useState<KitchenModeName>('BUSY')
   const [sim, setSim] = useState<CookingSimulation | null>(null)
+  const [dataSource, setDataSource] = useState<'demo' | 'real'>('demo')
+  const [loading, setLoading] = useState(false)
+  const [learning, setLearning] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [running, setRunning] = useState(false)
   const [orders, setOrders] = useState<SimOrder[]>([])
   const [held, setHeld] = useState<Set<number>>(new Set())
   const [popupHidden, setPopupHidden] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const no = useRef(0)
+  const polling = useRef<AbortController | null>(null)
+
+  const clearSelection = () => {
+    polling.current?.abort()
+    setSim(null)
+    setNotice(null)
+    setError(null)
+  }
+
+  // 매장·출처별 상태만 조회한다. 응답 후 다음 타이머를 잡아 느린 요청이 겹치지 않게 한다.
+  useEffect(() => {
+    if (!sim || sim.storeId !== storeId || sim.dataSource !== dataSource || loading || learning) return
+    const controller = new AbortController()
+    polling.current = controller
+    const { signal } = controller
+    let timer: number
+    const check = async () => {
+      try {
+        const state = await cookingModelApi.storeLearning(storeId, dataSource, signal)
+        if (signal.aborted) return
+        if (state.active?.version !== sim.store?.active?.version) {
+          const next = await cookingModelApi.simulate(storeId, mode, sim.menuCount, dataSource, signal)
+          if (!signal.aborted) {
+            setSim(next)
+            setNotice(null)
+          }
+        } else if (
+          state.training !== sim.store?.training ||
+          state.pending !== sim.store?.pending ||
+          state.latest?.version !== sim.store?.latest?.version
+        ) {
+          setSim({ ...sim, store: state })
+          setNotice(null)
+        }
+      } catch {
+        // 일시적인 조회 실패 시 기존 결과를 유지하고 다음 조회 때 재시도한다.
+      } finally {
+        if (!signal.aborted) timer = window.setTimeout(check, 12000)
+      }
+    }
+    timer = window.setTimeout(check, 12000)
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [sim, storeId, dataSource, mode, loading, learning])
 
   useEffect(() => {
     cookingModelApi
@@ -149,20 +206,61 @@ export default function CookingSimulatorCard() {
     return () => window.clearInterval(timer)
   }, [running, sim, held])
 
-  const start = () => {
-    if (storeId === null) return
+  // play=false: [매장 예측 조회] 예측만 / play=true: [시작] 예측 받고 가짜 주문 재생
+  const start = useCallback(
+    (play: boolean) => {
+      if (storeId === null || loading || learning) return
+      polling.current?.abort()
+      setError(null)
+      setLoading(true)
+      cookingModelApi
+        .simulate(storeId, mode, 2, dataSource)
+        .then((r) => {
+          setSim(r)
+          no.current = 0
+          setOrders([])
+          setHeld(new Set())
+          setPopupHidden(false)
+          setRunning(play)
+        })
+        .catch((e) => setError(apiErrorMessage(e, play ? '시뮬레이터를 시작하지 못했어요' : '예측을 불러오지 못했어요')))
+        .finally(() => setLoading(false))
+    },
+    [storeId, mode, dataSource, loading, learning],
+  )
+
+  // 위 모델 카드에서 재학습이 끝나면 (같은 실제/시연) 예측을 새로 받음. 재생 중이면 끝난 뒤 다시 조회하도록 안내
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== dataSource.toUpperCase() || !sim || sim.store?.active || loading || learning) return
+      if (running) setNotice('모델이 바뀌었어요 · 종료 후 매장 예측을 다시 조회하면 새 모델로 계산해요')
+      else start(false)
+    }
+    window.addEventListener('ddip:cooking-retrained', refresh)
+    return () => window.removeEventListener('ddip:cooking-retrained', refresh)
+  }, [dataSource, running, sim, start, loading, learning])
+
+  // [매장 학습 실행]: 30건이 모인 매장만. 끝나면 예측을 다시 받아 적용 결과를 바로 보여 줌
+  const learn = () => {
+    if (storeId === null || !sim || loading || learning || sim.store?.training) return
+    polling.current?.abort()
+    setLearning(true)
+    setNotice(null)
     setError(null)
     cookingModelApi
-      .simulate(storeId, mode, 2)
-      .then((r) => {
-        setSim(r)
-        no.current = 0
-        setOrders([])
-        setHeld(new Set())
-        setPopupHidden(false)
-        setRunning(true)
+      .learnStore(storeId, dataSource)
+      .then((s) => {
+        setNotice(s.latest?.status === 'ACTIVE' ? '매장 모델을 적용했어요' : '학습했지만 기존 모델이 더 정확해 그대로 둬요')
+        if (s.active?.version === sim.store?.active?.version) {
+          setSim({ ...sim, store: s })
+          return
+        }
+        // 진행 중인 가상 주문을 유지하고 이후 주문의 예측만 갱신한다.
+        return cookingModelApi.simulate(storeId, mode, sim.menuCount, dataSource).then(setSim)
+          .catch((e) => setError(apiErrorMessage(e, '학습 후 예측을 다시 불러오지 못했어요')))
       })
-      .catch((e) => setError(apiErrorMessage(e, '시뮬레이터를 시작하지 못했어요')))
+      .catch((e) => setError(apiErrorMessage(e, '매장 학습을 하지 못했어요')))
+      .finally(() => setLearning(false))
   }
 
   // 멈추기만 하고 결과는 남겨 둠 (다음 [시작]에서 비움)
@@ -184,7 +282,27 @@ export default function CookingSimulatorCard() {
       </div>
 
       <div className="cooking-sim-controls">
-        <select value={storeId ?? ''} disabled={running} onChange={(e) => setStoreId(Number(e.target.value))} aria-label="가게">
+        <select
+          value={dataSource}
+          disabled={running || loading || learning}
+          onChange={(e) => {
+            setDataSource(e.target.value as 'demo' | 'real')
+            clearSelection()
+          }}
+          aria-label="모델"
+        >
+          <option value="demo">시연 모델</option>
+          <option value="real">실제 모델</option>
+        </select>
+        <select
+          value={storeId ?? ''}
+          disabled={running || loading || learning}
+          onChange={(e) => {
+            setStoreId(Number(e.target.value))
+            clearSelection()
+          }}
+          aria-label="가게"
+        >
           {stores.map((s) => (
             <option key={s.storeId} value={s.storeId}>
               {s.storeName} · {s.category}
@@ -196,9 +314,12 @@ export default function CookingSimulatorCard() {
             <button
               key={m.value}
               type="button"
-              disabled={running}
+              disabled={running || loading || learning}
               className={`btn btn-sm ${mode === m.value ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setMode(m.value)}
+              onClick={() => {
+                setMode(m.value)
+                clearSelection()
+              }}
             >
               {m.label}
             </button>
@@ -209,16 +330,29 @@ export default function CookingSimulatorCard() {
             ■ 종료
           </button>
         ) : (
-          <button type="button" className="btn btn-sm btn-primary" onClick={start} disabled={storeId === null}>
-            ▶ 시작
-          </button>
+          <>
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => start(false)} disabled={storeId === null || loading || learning}>
+              {loading ? '계산 중…' : '매장 예측 조회'}
+            </button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => start(true)} disabled={storeId === null || loading || learning}>
+              ▶ 시작
+            </button>
+          </>
         )}
       </div>
       <p className="muted">{help}</p>
       {error && <p className="notice">{error}</p>}
+      {notice && !error && <p className="notice">{notice}</p>}
 
       {sim && (
         <>
+          <StoreForecast
+            sim={sim}
+            category={stores.find((s) => s.storeId === sim.storeId)?.category}
+            cooking={cooking.length}
+            learning={learning}
+            onLearn={learn}
+          />
           <div className="cooking-sim-counts">
             <span>들어온 주문 <b>{orders.length}</b></span>
             <span className="is-accept">자동 접수 <b>{count('AUTO_ACCEPT')}</b></span>

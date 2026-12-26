@@ -14,7 +14,22 @@ export interface KitchenStatusResponse {
   scheduledCount: number // 이번에 모드를 바꾸면서 자동 접수·거절을 예약한 대기 주문 수
 }
 
+// 우리 가게 조리 시간 학습 상태 (DUDU-116 매장별 학습). source: 지금 배속 기준 REAL(1배) / DEMO(배속 시연)
+export interface KitchenLearningResponse {
+  storeId: number
+  source: 'REAL' | 'DEMO'
+  learned: boolean // 매장 모델 적용 중 (학습만 하고 교체 기준에 못 미치면 false)
+  version: string | null
+  activatedAt: string | null
+  pending: number // 마지막 학습 이후 직접 접수·조리 완료 건수
+  required: number // 30
+}
+
 export const kitchenApi = {
+  learning: (storeId: number) =>
+    client
+      .get<ApiResponse<KitchenLearningResponse>>(`/owner/stores/${storeId}/kitchen/learning`)
+      .then((r) => r.data.data),
   get: (storeId: number) =>
     client.get<ApiResponse<KitchenStatusResponse>>(`/owner/stores/${storeId}/kitchen`).then((r) => r.data.data),
   changeMode: (storeId: number, mode: KitchenMode) =>

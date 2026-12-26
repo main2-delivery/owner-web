@@ -45,4 +45,8 @@ export interface CookRecommend {
   minutes: number
   decision: 'MANUAL' | 'AUTO_ELIGIBLE' | 'REVIEW' | 'RESTRICTED'
   source: 'MODEL' | 'STATS' | 'NONE'
+  // 매장 학습 적용 주문 (DUDU-116 매장별 학습): 점주가 시간을 바꿀 수 없고 minutes(= predicted + buffer)로만 접수
+  learned?: boolean
+  predicted?: number // 여유를 더하기 전 AI 예상 조리 시간
+  buffer?: number // 안내 여유 (자동 접수·바쁨 3분)
 }

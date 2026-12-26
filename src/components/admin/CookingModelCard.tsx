@@ -45,13 +45,15 @@ export default function CookingModelCard() {
     setError(null)
     setDone(null)
     ;(source === 'DEMO' ? cookingModelApi.retrainDemo(shift) : cookingModelApi.retrain(source))
-      .then((m) =>
+      .then((m) => {
+        // 아래 시뮬레이터가 같은 실제/시연 예측을 새로 받게 알림 (새로고침 없이 결과 확인)
+        if (m.status === 'ACTIVE') window.dispatchEvent(new CustomEvent('ddip:cooking-retrained', { detail: source }))
         setDone(
           m.status === 'ACTIVE'
             ? `${SOURCE_LABEL[source]} 모델 교체 · 검증 ${m.gateCount}건 MAE ${m.oldMae.toFixed(1)} → ${m.newMae.toFixed(1)}분`
             : `${SOURCE_LABEL[source]} 모델 유지 · 검증 ${m.gateCount}건 MAE ${m.oldMae.toFixed(1)} → ${m.newMae.toFixed(1)}분, 교체 조건 미달`,
-        ),
-      )
+        )
+      })
       .catch((e) => setError(apiErrorMessage(e, '재학습하지 못했어요')))
       .finally(() => {
         setBusy(null)
