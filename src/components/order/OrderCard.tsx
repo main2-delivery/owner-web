@@ -6,7 +6,7 @@ import CookCountdown from './CookCountdown'
 import { formatWon } from '../../utils/format'
 import { printTicket } from '../../utils/printTicket'
 import { useCurrentStore } from '../../hooks/store/useCurrentStore'
-import { useAutoAction } from '../../hooks/order/useAutoAction'
+import { useAutoAction, usePredictionWait } from '../../hooks/order/useAutoAction'
 
 interface Props {
   order: Order
@@ -23,13 +23,16 @@ interface Props {
 export default function OrderCard({ order, expanded, recommendation, busy, onToggle, ...on }: Props) {
   const pending = order.status === 'PENDING'
   const { countdown } = useAutoAction(order)
+  const calculating = usePredictionWait(order)
   const cooking = order.status === 'ACCEPTED' || order.status === 'COOKING'
   const menuCount = order.items.reduce((n, i) => n + i.quantity, 0)
   const hasRequest = Boolean(order.storeRequest || order.deliveryRequest)
   // 조리 시간: 추천 시간(5분 단위로 맞춤)부터 시작, 슬라이더로 바꿀 수 있음
   const recommended = recommendation ? toCookMinutesStep(recommendation.minutes) : undefined
   const [picked, setPicked] = useState<number | null>(null)
-  const minutes = picked ?? recommended ?? COOK_MINUTES.default
+  // 매장 학습 적용 주문 (DUDU-116): 시간 선택 없이 AI 안내 시간으로 바로 수락
+  const fixed = order.recommend?.learned === true
+  const minutes = fixed && order.recommend ? order.recommend.minutes : (picked ?? recommended ?? COOK_MINUTES.default)
   // 주문표 인쇄 (DUDU-97): 거절·취소된 주문은 주방에 보낼 일이 없어 버튼을 숨긴다
   const { store } = useCurrentStore()
   const printable = order.status !== 'REJECTED' && order.status !== 'CANCELED'
@@ -56,7 +59,7 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
                   {countdown.seconds}초 후 자동 {countdown.kind === 'REJECT' ? '거절' : '접수'}
                 </span>
               )}
-              {pending && !countdown && order.recommend?.decision === 'REVIEW' && <span className="pill pill-yellow">60분 초과 · 직접 확인</span>}
+              {pending && !countdown && order.recommend?.decision === 'REVIEW' && <span className="pill pill-yellow">{(order.cookingOrderCount ?? 0) >= 10 ? '조리 10건 이상' : '60분 초과'} · 직접 확인</span>}
             </div>
             <p className="order-items">{order.items.map((i) => `${i.name} ${i.quantity}`).join(' / ')}</p>
             <p className="order-addr">
@@ -72,8 +75,8 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
               <button className="act act-ghost text-danger" disabled={busy} onClick={on.onReject}>
                 거절
               </button>
-              <button className="act act-primary" disabled={busy} onClick={onToggle}>
-                {expanded ? '시간 선택' : '접수하기'}
+              <button className="act act-primary" disabled={busy || calculating} onClick={fixed ? () => on.onAccept(minutes) : onToggle}>
+                {calculating ? '조리시간 계산 중…' : fixed ? `${minutes}분 수락` : expanded ? '시간 선택' : '접수하기'}
               </button>
             </>
           )}
@@ -151,7 +154,14 @@ export default function OrderCard({ order, expanded, recommendation, busy, onTog
               </button>
             </div>
           )}
-          {pending && (
+          {calculating && <div className="cook-fixed is-detail" role="status">AI 조리시간 계산 중…</div>}
+          {pending && fixed && (
+            <div className="cook-fixed is-detail" role="status">
+              <span>AI 예상 조리시간</span>
+              <strong>약 {minutes}분</strong>
+            </div>
+          )}
+          {pending && !fixed && !calculating && (
             <div className="minute-pick">
               <p>
                 <b>조리 시간을 정하고 접수하세요</b>
