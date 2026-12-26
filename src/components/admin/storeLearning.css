@@ -1,0 +1,46 @@
+/* 매장별 조리 시간 학습 (DUDU-116) — 점주 안내 팝업·고정 시간 표시·관리자 매장 예측 카드 */
+.store-learning-notice h3 { margin: 4px 0 14px; font-size: 20px; }
+.store-learning-notice p { line-height: 1.65; margin: 0 0 12px; }
+.store-learning-notice .btn { margin-top: 8px; }
+
+.cook-fixed { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 14px 0; padding: 14px 16px;
+  border: 1px solid #f6d3b8; border-radius: 12px; background: #fff7f0; }
+.cook-fixed span { font-size: 14px; color: #5b6472; }
+.cook-fixed strong { font-size: 28px; color: var(--primary, #ff6b00); }
+.cook-fixed small { font-size: 13px; }
+
+.store-forecast { margin: 16px 0; border: 1px solid #f1d4bf; border-radius: 14px; overflow: hidden; background: #fff; }
+.store-forecast .sf-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 12px 18px; background: #fff6ed; }
+.store-forecast .sf-head strong { font-size: 17px; }
+.store-forecast .sf-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #eef1f5; color: #4a5565; }
+.store-forecast .sf-badge.is-on { background: #e5f6ec; color: #17803d; }
+.store-forecast .sf-badge.is-off { background: #fdecec; color: #c0392b; }
+.store-forecast .sf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 14px 0; row-gap: 12px; }
+.store-forecast .sf-grid > div { padding: 0 18px; font-size: 13px; color: #5b6472; border-left: 1px solid #f1f3f6; }
+.store-forecast .sf-grid > div:first-child { border-left: 0; }
+.store-forecast .sf-grid b { display: block; font-size: 26px; color: #182337; line-height: 1.5; }
+.store-forecast .sf-grid .is-final b { color: var(--primary, #ff6b00); }
+.store-forecast .sf-progress { padding: 0 18px 14px; font-size: 13px; color: #5b6472; }
+.store-forecast .sf-bar { height: 8px; border-radius: 999px; background: #f1f3f6; overflow: hidden; margin-top: 6px; }
+.store-forecast .sf-bar span { display: block; height: 100%; background: var(--primary, #ff6b00); }
+.store-forecast .sf-result { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; padding: 14px 18px;
+  background: #f7f9fb; border-top: 1px solid #eef1f5; font-size: 13px; }
+.store-forecast .sf-result b { display: block; font-size: 18px; color: #182337; }
+.store-forecast .sf-result .is-good b { color: #17803d; }
+.store-forecast .sf-result .is-bad b { color: #c0392b; }
+.store-forecast .sf-result .is-neutral b { color: #4a5565; }
+.store-forecast .sf-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 18px; border-top: 1px solid #eef1f5; font-size: 13px; }
+
+/* 조리 시간 모델 카드: 좁은 화면에서 [시연 데이터로 재학습] 글자가 잘리지 않게 */
+.cooking-model-demo .btn { white-space: nowrap; flex-shrink: 0; }
+
+/* 신규 주문 팝업: 내용이 길어도 수락 버튼·AI 시간·하단 버튼이 납작해지지 않게 (넘치면 팝업 안에서 스크롤) */
+.modal > .btn, .modal > .cook-fixed, .modal > .popup-footer { flex: none; }
+
+/* 시뮬레이터 실행 중에도 선택한 주방 모드가 보이게 (잠긴 상태여도 색 유지) */
+.cooking-sim-modes .btn-primary:disabled { background: var(--primary-btn); color: #fff; }
+
+/* 주문 카드 상세: 팝업과 같은 AI 시간 상자, 상세 폭에 맞게 */
+.cook-fixed.is-detail { max-width: 560px; margin: 4px 0 0; }

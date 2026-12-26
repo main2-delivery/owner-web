@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import NewOrderPopup from './NewOrderPopup'
+import StoreLearningNotice from './StoreLearningNotice'
 import RejectReasonModal from './RejectReasonModal'
 import Toast from '../common/Toast'
 import { useOrderBoard } from '../../hooks/order/useOrderBoard'
@@ -140,6 +141,8 @@ export default function OrderAlertCenter() {
 
   return (
     <>
+      {/* 매장 학습 적용 안내 (DUDU-116): 신규 주문·거절 창이 떠 있으면 미뤘다가 비었을 때 1번 */}
+      <StoreLearningNotice hidden={pendingCount > 0 || rejectTargetId != null} />
       {isOpen && !popupHidden && rejectTargetId == null && (
         <NewOrderPopup
           orders={board.pendingOrders}
