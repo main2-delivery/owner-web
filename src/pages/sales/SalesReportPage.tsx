@@ -31,7 +31,7 @@ function rowLabel(unit: SalesUnit, row: SalesPeriodRow) {
 // 금액을 막대 위에 짧게: 1,234,000 → 123만
 const shortWon = (value: number) => (value >= 10000 ? `${Math.round(value / 10000).toLocaleString('ko-KR')}만` : value.toLocaleString('ko-KR'))
 
-// DUDU-94: 매출 리포트 (기간별·메뉴별·시간대별). 매출 기준은 오늘 요약과 같다 (배달 완료 주문의 메뉴 금액)
+// DUDU-94: 매출 리포트 (기간별·메뉴별·시간대별). 매출 기준은 오늘 요약과 같다 (접수한 주문의 메뉴 금액, 취소·거절 제외)
 export default function SalesReportPage() {
   const [unit, setUnit] = useState<SalesUnit>('month')
   const [rangeKey, setRangeKey] = useState<RangeKey>('M3')
@@ -39,7 +39,7 @@ export default function SalesReportPage() {
   const { data, loading, error } = useSalesReport(unit, from, to)
 
   const header = (
-    <PageHeader title="매출 리포트" description="매출은 배달 완료 주문의 메뉴 금액 (주문 시각 기준)">
+    <PageHeader title="매출 리포트" description="매출은 접수한 주문의 메뉴 금액 (취소·거절 제외, 주문 시각 기준)">
       <SegmentTabs items={SALES_TABS} />
     </PageHeader>
   )
@@ -83,6 +83,8 @@ export default function SalesReportPage() {
   const peakSales = Math.max(1, ...report.rows.map((r) => r.salesAmount))
   // 칸이 많으면(일 단위 3개월 = 90칸) 막대 위 숫자·아래 이름을 띄엄띄엄 보여 준다
   const labelEvery = Math.ceil(report.rows.length / 16)
+  // 칸이 많을수록 간격을 줄여 막대 굵기를 맞춤 (일 단위 6개월 183칸도 한 화면에)
+  const chartGap = report.rows.length > 120 ? 2 : report.rows.length > 45 ? 4 : 10
 
   return (
     <div className="page">
@@ -91,7 +93,7 @@ export default function SalesReportPage() {
       {error && <p className="muted">최신 리포트를 불러오지 못해 마지막 값을 보여 주고 있어요</p>}
       <div className="kpis">
         <Kpi label="매출" value={formatWon(report.totalSalesAmount)} note={`${report.from} ~ ${report.to}`} />
-        <Kpi label="주문 수" value={`${report.totalOrderCount.toLocaleString('ko-KR')}건`} note="배달 완료 기준" />
+        <Kpi label="주문 수" value={`${report.totalOrderCount.toLocaleString('ko-KR')}건`} note="접수한 주문 기준" />
         <Kpi label="객단가" value={formatWon(report.averageOrderAmount)} note="매출 ÷ 주문 수" />
         <Kpi label="예상 입금액" value={formatWon(S.expectedPayout)} note={`수수료·부가세 ${formatWon(report.totalSalesAmount - S.expectedPayout)} 차감`} />
       </div>
@@ -101,16 +103,19 @@ export default function SalesReportPage() {
           <h3>기간별 매출</h3>
           <span className="muted">{loading ? '불러오는 중…' : `${report.rows.length}칸 · 원`}</span>
         </div>
-        <div className="report-chart" role="img" aria-label="기간별 매출 막대 그래프">
+        <div className="report-chart" role="img" aria-label="기간별 매출 막대 그래프" style={{ gap: chartGap }}>
           {report.rows.map((row, i) => (
             <div
               key={row.periodStart}
               className={`report-col${row.salesAmount === peakSales ? ' peak' : ''}${row.salesAmount === 0 ? ' empty' : ''}`}
               title={`${row.periodStart} ~ ${row.periodEnd} · ${formatWon(row.salesAmount)} · ${row.orderCount}건`}
             >
-              {i % labelEvery === 0 && row.salesAmount > 0 && <span className="report-value">{shortWon(row.salesAmount)}</span>}
-              <span className="report-bar" style={{ height: `${(row.salesAmount / peakSales) * 78}%` }} />
-              <span className="report-label">{i % labelEvery === 0 ? rowLabel(report.unit, row) : ' '}</span>
+              {/* 막대 칸 + 날짜 칸(높이 고정): 라벨이 있든 없든 모든 막대가 같은 바닥선에서 시작 */}
+              <div className="report-bar-area">
+                {row.salesAmount === peakSales && row.salesAmount > 0 && <span className="report-value">{shortWon(row.salesAmount)}</span>}
+                <span className="report-bar" style={{ height: `${(row.salesAmount / peakSales) * 85}%` }} />
+              </div>
+              <span className="report-label">{i % labelEvery === 0 ? rowLabel(report.unit, row) : ''}</span>
             </div>
           ))}
         </div>
@@ -140,7 +145,7 @@ export default function SalesReportPage() {
       <div className="row">
         <section className="card grow">
           <h3>메뉴별 판매량</h3>
-          {menus.length === 0 && <p className="muted">이 기간에 배달 완료한 주문이 없어요</p>}
+          {menus.length === 0 && <p className="muted">이 기간에 접수한 주문이 없어요</p>}
           <ol className="rank-list">
             {menus.map((m) => (
               <li key={m.name}>
@@ -197,7 +202,7 @@ function HourLine({ hours }: { hours: SalesHour[] }) {
       <p className="muted">
         {busiest && busiest.orderCount > 0
           ? `가장 바쁜 시간은 ${busiest.hour}시 (${busiest.orderCount.toLocaleString('ko-KR')}건 · ${formatWon(busiest.salesAmount)})`
-          : '이 기간에 배달 완료한 주문이 없어요'}
+          : '이 기간에 접수한 주문이 없어요'}
       </p>
     </>
   )
