@@ -39,7 +39,7 @@ export default function WeatherCard() {
   return (
     <section className="card">
       <h3>날씨</h3>
-      <div className="segmented">
+      <div className="segmented segmented-fit">
         <button type="button" className={status?.auto ? 'active' : ''} disabled={saving} onClick={() => change('AUTO')}>
           실제 날씨
         </button>
