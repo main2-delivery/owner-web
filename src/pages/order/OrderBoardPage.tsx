@@ -88,8 +88,7 @@ export default function OrderBoardPage() {
   }
   const finishCooking = (id: number) =>
     run(async () => {
-      await actions.finishCooking(id)
-      board.follow(id, 'COOKED')
+      await actions.finishCooking(id)   // 조리중 탭에 그대로 머묾 (남은 조리 주문을 이어서 처리)
     }, '조리 완료! 고객에게 알렸어요')
 
   return (
