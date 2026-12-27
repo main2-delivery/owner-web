@@ -24,7 +24,7 @@ function remainText(seconds: number) {
 
 // 로봇 관제 (DUDU-53 C2): 지도 + 로봇 목록 + 시연 배속(DUDU-58) + 날씨(DUDU-127) + 배차 방식 바꾸기 + 방식 비교
 export default function AdminControlPage() {
-  const { robots, deliveries, trails, connected, error } = useRobotControl()
+  const { robots, deliveries, connected, error } = useRobotControl()
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const delivering = robots.filter((r) => r.status === 'DELIVERING').length
   const charging = robots.filter((r) => r.status === 'RETURNING' || r.status === 'CHARGING').length
@@ -44,11 +44,10 @@ export default function AdminControlPage() {
           <RobotMap
             robots={robots}
             deliveries={deliveries}
-            trails={trails}
             selectedId={selectedId}
             onSelect={(robotId) => setSelectedId(robotId)}
           />
-          <p className="muted">로봇 색 = 그 로봇의 가게(🏪)·집(🏠)·길 색 · 실선 = 지나온 길 · 점선 = 남은 길 · 흐린 점선 = 가게 다음 집까지</p>
+          <p className="muted">로봇 색 = 그 로봇의 가게(🏪)·집(🏠)·길 색 · 점선 = 남은 길 · 흐린 점선 = 가게 다음 집까지</p>
         </section>
         <div className="admin-side">
           <SimulationSpeedCard />
