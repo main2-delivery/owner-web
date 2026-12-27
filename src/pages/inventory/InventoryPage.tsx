@@ -366,8 +366,8 @@ export default function InventoryPage() {
           suppliers={suppliers}
           initialIngredientId={apiInbound || undefined}
           onClose={() => setApiInbound(null)}
-          onSubmit={async (req) => {
-            const saved = await purchaseApi.createInbound(store.storeId, req)
+          onSubmit={async (req, requestId) => {
+            const saved = await purchaseApi.createInbound(store.storeId, req, requestId)
             await inv.refresh()
             setApiInbound(null)
             setToast(`${saved.items.length}개 품목을 입고했어요 · 합계 ${saved.totalAmount.toLocaleString('ko-KR')}원`)

@@ -20,7 +20,6 @@ import type { PurchaseOrder } from '../../types/inventory'
 const ACTION_LABEL: Record<string, string> = {
   CREATED: '초안을 만들었어요',
   UPDATED: '초안에 더했어요',
-  SKIPPED_TODAY: '오늘 이미 초안에 있어요',
   NO_ORDER: '시킬 양이 없어요',
   FAILED: '계산하지 못했어요',
 }

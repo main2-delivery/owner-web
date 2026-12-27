@@ -25,7 +25,7 @@ export interface AutoOrderStatus {
   ingredients: AutoOrderIngredient[]
 }
 
-export type AutoOrderAction = 'CREATED' | 'UPDATED' | 'SKIPPED_TODAY' | 'NO_ORDER' | 'FAILED'
+export type AutoOrderAction = 'CREATED' | 'UPDATED' | 'NO_ORDER' | 'FAILED'
 
 export interface AutoOrderRunResult {
   supplierId: number

@@ -4,6 +4,7 @@ import Modal from '../../components/common/Modal'
 import TextField from '../../components/common/TextField'
 import { formatQty, formatWon } from '../../utils/format'
 import { useSubmit } from './useSubmit'
+import { newRequestId } from '../../utils/requestId'
 import { digits } from './inventoryFormat'
 import type { InboundCreateRequest, Ingredient, Supplier } from '../../types/inventory'
 
@@ -29,8 +30,10 @@ export default function InboundModal({
   suppliers: Supplier[]
   initialIngredientId?: number
   onClose: () => void
-  onSubmit: (req: InboundCreateRequest) => Promise<void>
+  // requestId: 이 모달을 연 동안 같은 번호 (다시 눌러도 서버가 한 번만 입고)
+  onSubmit: (req: InboundCreateRequest, requestId: string) => Promise<void>
 }) {
+  const [requestId] = useState(newRequestId)
   const [supplierId, setSupplierId] = useState<number | ''>('')
   const [memo, setMemo] = useState('')
   const [lines, setLines] = useState<Line[]>(() => [emptyLine(initialIngredientId ?? '')])
@@ -119,7 +122,7 @@ export default function InboundModal({
                   supplierId: supplierId === '' ? null : supplierId,
                   memo: memo.trim() || null,
                   items: lines.map((l) => ({ ingredientId: Number(l.ingredientId), quantity: Number(l.quantity), amount: Number(l.amount) })),
-                }),
+                }, requestId),
               '입고하지 못했어요. 잠시 후 다시 시도해 주세요',
             )
           }

@@ -18,6 +18,7 @@ import { apiErrorMessage } from '../../utils/apiError'
 import { formatDateTime, formatKoreanDate, formatQty, formatWon, toYmd } from '../../utils/format'
 import { ConfirmModal, ServerOnlyNotice } from './shared'
 import { useSubmit } from './useSubmit'
+import { newRequestId } from '../../utils/requestId'
 import { PO_STATUS, digits, formatYmd } from './inventoryFormat'
 import type {
   Ingredient,
@@ -363,8 +364,8 @@ export default function PurchaseOrdersPage() {
         <ReceiveModal
           order={order}
           onClose={() => setReceiving(false)}
-          onSubmit={async (req) => {
-            const saved = await purchaseApi.receivePurchaseOrder(store.storeId, order.purchaseOrderId, req)
+          onSubmit={async (req, requestId) => {
+            const saved = await purchaseApi.receivePurchaseOrder(store.storeId, order.purchaseOrderId, req, requestId)
             await inv.refresh()
             setReceiving(false)
             changed(saved, saved.status === 'RECEIVED' ? '입고 완료했어요. 재고에 반영됐어요' : '받은 만큼 입고했어요. 남은 품목은 다음에 받을 수 있어요')
@@ -548,8 +549,10 @@ function ReceiveModal({
 }: {
   order: PurchaseOrder
   onClose: () => void
-  onSubmit: (req: PurchaseOrderReceiveRequest) => Promise<void>
+  // requestId: 이 모달을 연 동안 같은 번호 (다시 눌러도 서버가 한 번만 입고)
+  onSubmit: (req: PurchaseOrderReceiveRequest, requestId: string) => Promise<void>
 }) {
+  const [requestId] = useState(newRequestId)
   const [lines, setLines] = useState<Record<number, ReceiveLine>>(() =>
     Object.fromEntries(
       order.items.map((it) => [
@@ -663,7 +666,7 @@ function ReceiveModal({
                     quantity: Number(lines[it.purchaseOrderItemId].quantity),
                     amount: Number(lines[it.purchaseOrderItemId].amount),
                   })),
-                }),
+                }, requestId),
               '입고하지 못했어요. 잠시 후 다시 시도해 주세요',
             )
           }
