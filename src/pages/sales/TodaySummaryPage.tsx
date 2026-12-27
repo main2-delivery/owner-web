@@ -51,7 +51,7 @@ export default function TodaySummaryPage() {
         <Kpi
           label="주문 수"
           value={`${S.orderCount}건`}
-          note={`진행 중 ${S.inProgressCount}건 · ${formatWon(S.inProgressAmount)} / 어제 ${S.yesterdayOrderCount}건`}
+          note={`진행 중 ${S.inProgressCount}건 / 어제 ${S.yesterdayOrderCount}건`}
         />
         <Kpi
           label="평균 조리 시간"

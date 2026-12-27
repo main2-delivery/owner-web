@@ -1,7 +1,7 @@
 import type { OrderStatus } from './common'
 
 // owner-server 오늘 요약 GET /owner/stores/{storeId}/orders/summary/today (DUDU-31)
-// 매출은 배달 완료 주문의 메뉴 금액 (DUDU-87), "오늘"은 주문 시각 기준, 어제 값은 어제 같은 시각까지
+// 매출은 접수 이후 주문의 메뉴 금액 (취소·거절 제외), "오늘"은 주문 시각 기준, 어제 값은 어제 같은 시각까지
 export interface SettlementEstimate {
   commissionFee: number // 중개수수료 6.8%
   paymentFee: number // 결제수수료 3.0%
@@ -13,9 +13,9 @@ export interface SettlementEstimate {
 export interface TodaySummary {
   date: string // 2026-11-29
   orderCount: number // 결제 대기·결제 만료 제외
-  deliveredCount: number // 배달 완료 = 매출로 잡힌 주문 수
+  deliveredCount: number // 배달 완료 건수
   salesAmount: number // 접수 이후(접수~배달 완료) 주문의 메뉴 금액 합계
-  inProgressCount: number // 진행 중 (아직 매출 아님)
+  inProgressCount: number // 진행 중 (접수 대기만 매출에서 빠짐)
   inProgressAmount: number
   settlement: SettlementEstimate
   canceledCount: number
