@@ -29,7 +29,6 @@ interface DeliveryShapes {
 interface Props {
   robots: ControlRobot[]
   deliveries: ActiveDelivery[]
-  trails: Map<number, [number, number][]>
   selectedId: number | null
   onSelect: (robotId: number) => void
 }
@@ -42,14 +41,28 @@ function placePin(maps: KakaoMaps, map: KakaoMap, position: KakaoLatLng, classNa
   return { overlay, el }
 }
 
+// 경로 점들 중 로봇이 이미 지난 부분을 잘라 냄 → 로봇 위치부터 목적지까지 남은 길만 (DUDU-139)
+// 로봇과 가장 가까운 점을 찾고, 그 점을 이미 지났으면(다음 점이 더 가까우면) 다음 점부터
+function remainingPath(route: [number, number][], lat: number, lng: number): [number, number][] {
+  const scale = Math.cos((lat * Math.PI) / 180) // 경도 1도 거리 보정
+  const dist = (p: [number, number]) => (p[0] - lat) ** 2 + ((p[1] - lng) * scale) ** 2
+  let nearest = 0
+  route.forEach((p, i) => {
+    if (dist(p) < dist(route[nearest])) nearest = i
+  })
+  const next = route[nearest + 1]
+  const segment = (a: [number, number], b: [number, number]) => (a[0] - b[0]) ** 2 + ((a[1] - b[1]) * scale) ** 2
+  const passed = next !== undefined && dist(next) < segment(route[nearest], next)
+  return [[lat, lng], ...route.slice(passed ? nearest + 1 : nearest)]
+}
+
 // 관제 지도 (카카오맵). 로봇 이름표 핀(색 = 상태, 배달 중이면 로봇 색) + 배달마다 가게·집·길
 // 위치가 1초마다 바뀌어도 지도를 다시 그리지 않고 핀 위치·선 경로만 바꿈 (React 가 아니라 카카오 오버레이를 직접 다룸)
-export default function RobotMap({ robots, deliveries, trails, selectedId, onSelect }: Props) {
+export default function RobotMap({ robots, deliveries, selectedId, onSelect }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const kakaoRef = useRef<{ maps: KakaoMaps; map: KakaoMap } | null>(null)
   const pinsRef = useRef(new Map<number, Pin>())
   const shapesRef = useRef(new Map<number, DeliveryShapes>()) // 배달 id → 그린 것들
-  const trailLinesRef = useRef(new Map<number, KakaoPolyline>()) // 로봇 id → 지나온 길
   const fittedRef = useRef(false)
   const onSelectRef = useRef(onSelect)
   const [ready, setReady] = useState(false)
@@ -66,7 +79,6 @@ export default function RobotMap({ robots, deliveries, trails, selectedId, onSel
     const box = boxRef.current
     const pins = pinsRef.current
     const shapes = shapesRef.current
-    const trailLines = trailLinesRef.current
     loadKakaoMaps()
       .then((maps) => {
         if (!alive || !box) return
@@ -88,8 +100,6 @@ export default function RobotMap({ robots, deliveries, trails, selectedId, onSel
         s.next.setMap(null)
       })
       shapes.clear()
-      trailLines.forEach((line) => line.setMap(null))
-      trailLines.clear()
       kakaoRef.current = null
       fittedRef.current = false
       if (box) box.innerHTML = '' // StrictMode 에서 두 번 만들어도 지도가 겹치지 않게
@@ -165,7 +175,11 @@ export default function RobotMap({ robots, deliveries, trails, selectedId, onSel
       const target = d.status === 'ASSIGNED' ? store : home
       const robot = robots.find((r) => r.robotId === d.robotId)
       const from = robot ? new maps.LatLng(Number(robot.lat), Number(robot.lng)) : target
-      shapes.route.setPath(d.route && d.route.length >= 2 ? d.route.map((p) => toLatLng(p)) : [from, target])
+      // 지금 단계의 남은 길만 (지나온 부분은 그리지 않음)
+      const path = d.route && d.route.length >= 2 && robot
+        ? remainingPath(d.route, Number(robot.lat), Number(robot.lng)).map((p) => toLatLng(p))
+        : [from, target]
+      shapes.route.setPath(path)
       // 가게로 가는 중이면 그다음 길(가게 → 집)을 흐리게. 고객에게 가는 중이면 없음
       shapes.next.setPath(d.status === 'ASSIGNED' ? [store, home] : [])
     })
@@ -179,27 +193,6 @@ export default function RobotMap({ robots, deliveries, trails, selectedId, onSel
       shapesRef.current.delete(deliveryId)
     })
   }, [deliveries, robots, ready])
-
-  // 지나온 길 (로봇마다 실선). 위치가 올 때마다(robots 가 바뀔 때) 경로만 갱신
-  useEffect(() => {
-    const kakao = kakaoRef.current
-    if (!ready || !kakao) return
-    const { maps, map } = kakao
-    trails.forEach((points, robotId) => {
-      let line = trailLinesRef.current.get(robotId)
-      if (!line) {
-        line = new maps.Polyline({ path: [], strokeWeight: 5, strokeColor: robotColor(robotId), strokeOpacity: 0.8, strokeStyle: 'solid' })
-        line.setMap(map)
-        trailLinesRef.current.set(robotId, line)
-      }
-      line.setPath(points.map((p) => new maps.LatLng(p[0], p[1])))
-    })
-    trailLinesRef.current.forEach((line, robotId) => {
-      if (trails.has(robotId)) return
-      line.setMap(null)
-      trailLinesRef.current.delete(robotId)
-    })
-  }, [robots, trails, ready])
 
   // 목록에서 로봇을 고르면 그 로봇으로 이동 (고른 순간 한 번만, 움직일 때마다 따라가진 않음)
   useEffect(() => {
