@@ -14,12 +14,13 @@ const MODEL_LABEL: Record<ChurnModelScore['name'], string> = {
 const pct = (v: number) => `${Math.round(v * 100)}%`
 
 function riskTone(p: number) {
-  if (p >= 0.7) return 'pill pill-red'
-  if (p >= 0.4) return 'pill pill-yellow'
+  if (p >= 0.8) return 'pill pill-red' // 위험 80~90%
+  if (p >= 0.6) return 'pill pill-yellow' // 주의 60~80%
   return 'pill pill-gray'
 }
 
 // 고객 이탈 예측 (DUDU-130). 최근 60일 행동 로그로 "앞으로 30일 동안 주문 안 할 확률"
+// 목록·집계는 60~90%만 (DUDU-140). 90% 이상은 이미 떠난 고객이라 쿠폰을 보내도 돌아올 가능성이 낮음
 // 매일 07시 자동 + 버튼으로 바로. 업주 서버가 행동 로그 CSV 를 S3 에 올리면 ml-python 이 모델 3개를 비교해
 // 테스트 AUC 1등으로 예측 → 결과 CSV 를 다시 올리고, 업주 서버가 DB 에 저장 (최근 30번)
 export default function AdminChurnPage() {
@@ -67,7 +68,7 @@ export default function AdminChurnPage() {
       {R && (
         <>
           <div className="kpis">
-            <Kpi label="이탈 위험 높음" value={`${data?.highRisk ?? 0}명`} note={`70% 이상 · 보통(40~70%) ${data?.mediumRisk ?? 0}명`} />
+            <Kpi label="이탈 위험 높음" value={`${data?.highRisk ?? 0}명`} note={`80~90% · 주의(60~80%) ${data?.mediumRisk ?? 0}명`} />
             <Kpi label="AUC" value={R.auc.toFixed(2)} note={`${MODEL_LABEL[R.bestModel] ?? R.bestModel} · 0.5 = 찍기, 1 = 완벽`} />
             <Kpi
               label="상위 10% 적중"
@@ -125,7 +126,7 @@ export default function AdminChurnPage() {
             <section className="card grow">
               <div className="between">
                 <h3>이탈 위험 고객</h3>
-                <span className="muted">확률 높은 순 {data?.customers.length ?? 0}명</span>
+                <span className="muted">60~90% · 확률 높은 순 {data?.customers.length ?? 0}명</span>
               </div>
               <table className="admin-table">
                 <thead>
