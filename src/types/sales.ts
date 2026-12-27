@@ -14,7 +14,7 @@ export interface TodaySummary {
   date: string // 2026-11-29
   orderCount: number // 결제 대기·결제 만료 제외
   deliveredCount: number // 배달 완료 = 매출로 잡힌 주문 수
-  salesAmount: number // 배달 완료 주문의 메뉴 금액 합계
+  salesAmount: number // 접수 이후(접수~배달 완료) 주문의 메뉴 금액 합계
   inProgressCount: number // 진행 중 (아직 매출 아님)
   inProgressAmount: number
   settlement: SettlementEstimate
