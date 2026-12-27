@@ -703,6 +703,8 @@ body { background: #f4efec; font-size: 14px; }
 /* .segmented 는 원래 주소 탭(a)용. 화면 안 버튼 묶음(기간·배차 방식)도 같은 모양으로 */
 .segmented button { border: none; background: none; padding: 9px 18px; border-radius: 9px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
 .segmented button.active { background: var(--primary); color: #fff; }
+/* 버튼이 많아 카드 폭(360px)을 넘는 묶음 (날씨 5개, DUDU-137): 칸을 똑같이 나누고 글씨·여백을 줄여 한 줄에 다 보이게 */
+.segmented.segmented-fit button { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 13px; letter-spacing: -0.02em; }
 .admin-date { width: 150px; height: 40px; }
 .admin-legend { display: flex; gap: 12px; }
 .admin-legend span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
