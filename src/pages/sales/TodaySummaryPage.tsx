@@ -34,15 +34,13 @@ export default function TodaySummaryPage() {
   const bars = hourlyBars(S.hourly)
   const peak = Math.max(1, ...bars.map((h) => h.count))
   const salesDiff = S.salesAmount - S.yesterdaySalesAmount
-  const canceled = S.rejectedCount + S.canceledCount
   return (
     <div className="page">
       <PageHeader title="오늘 요약" description={`${formatKoreanDate(S.date)} 기준 · 매출은 접수한 주문의 메뉴 금액 (취소·거절 제외, 주문 시각 기준)`}>
         <SegmentTabs items={SALES_TABS} />
       </PageHeader>
       {error && <p className="muted">최신 요약을 불러오지 못해 마지막 값을 보여 주고 있어요</p>}
-      {/* 숫자 카드가 5개라 이 화면만 5칸 */}
-      <div className="kpis" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+      <div className="kpis">
         <Kpi label="오늘 매출" value={formatWon(S.salesAmount)} note={`어제 같은 시각보다 ${salesDiff >= 0 ? '+' : ''}${formatWon(salesDiff)}`} tone={salesDiff >= 0 ? 'good' : 'bad'} />
         {/* DUDU-87: 매출에서 중개·결제 수수료와 부가세를 뺀 예상 금액. 배달팁은 고객 부담이라 여기 없음 */}
         <Kpi
@@ -60,12 +58,6 @@ export default function TodaySummaryPage() {
           value={S.avgCookMinutes == null ? '-' : `${S.avgCookMinutes}분`}
           note={S.avgCookMinutes == null ? '아직 조리 완료한 주문이 없어요' : `목표 ${TARGET_COOK_MINUTES}분 이내`}
           tone={S.avgCookMinutes == null ? undefined : S.avgCookMinutes <= TARGET_COOK_MINUTES ? 'good' : 'bad'}
-        />
-        <Kpi
-          label="거절·취소"
-          value={`${canceled}건`}
-          note={`점주 거절 ${S.rejectedCount} · 고객 취소 ${S.canceledCount}`}
-          tone={canceled > 0 ? 'bad' : undefined}
         />
       </div>
       <div className="row grow-y">
