@@ -12,10 +12,10 @@ export interface SettlementEstimate {
 
 export interface TodaySummary {
   date: string // 2026-11-29
-  orderCount: number // 결제 대기·결제 만료 제외
+  orderCount: number // 접수 이후 주문 수 (접수 대기·취소·거절 제외)
   deliveredCount: number // 배달 완료 건수
   salesAmount: number // 접수 이후(접수~배달 완료) 주문의 메뉴 금액 합계
-  inProgressCount: number // 진행 중 (접수 대기만 매출에서 빠짐)
+  inProgressCount: number // 진행 중 (접수~배달 중)
   inProgressAmount: number
   settlement: SettlementEstimate
   canceledCount: number

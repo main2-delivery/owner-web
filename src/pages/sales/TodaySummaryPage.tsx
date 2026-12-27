@@ -36,7 +36,7 @@ export default function TodaySummaryPage() {
   const salesDiff = S.salesAmount - S.yesterdaySalesAmount
   return (
     <div className="page">
-      <PageHeader title="오늘 요약" description={`${formatKoreanDate(S.date)} 기준 · 매출은 접수한 주문의 메뉴 금액 (취소·거절 제외, 주문 시각 기준)`}>
+      <PageHeader title="오늘 요약" description={`${formatKoreanDate(S.date)} 기준 · 접수한 주문만 집계 (취소·거절 제외, 매출은 메뉴 금액)`}>
         <SegmentTabs items={SALES_TABS} />
       </PageHeader>
       {error && <p className="muted">최신 요약을 불러오지 못해 마지막 값을 보여 주고 있어요</p>}
