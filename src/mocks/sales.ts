@@ -11,6 +11,7 @@ export const MOCK_TODAY_SUMMARY: TodaySummary = {
   settlement: { commissionFee: 28050, paymentFee: 12375, vat: 4043, ownerDiscount: 0, expectedPayout: 368032 },
   canceledCount: 0,
   rejectedCount: 1,
+  canceledAmount: 0,
   yesterdayOrderCount: 23,
   yesterdaySalesAmount: 374500,
   avgCookMinutes: 17,

@@ -20,6 +20,7 @@ export interface TodaySummary {
   settlement: SettlementEstimate
   canceledCount: number
   rejectedCount: number
+  canceledAmount: number // 취소·거절 주문 금액 = 매출에서 빠진 금액
   yesterdayOrderCount: number
   yesterdaySalesAmount: number
   avgCookMinutes: number | null // 오늘 조리 완료 주문이 없으면 null
