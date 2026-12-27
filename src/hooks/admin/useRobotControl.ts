@@ -16,7 +16,7 @@ export interface ControlRobot extends AdminRobot {
   live: RobotLocation | null // 배달·거점 복귀 중일 때만: 단계·남은 시간
 }
 
-// 관제 화면: DB 로봇 목록 + 진행 중 배달(5초) + 실시간 위치(SSE 1초) + 로봇별 지나온 길
+// 관제 화면: DB 로봇 목록 + 진행 중 배달(5초) + 실시간 위치(SSE 1초) + 로봇별 지나온 길(지금 단계만)
 export function useRobotControl() {
   const [robots, setRobots] = useState<AdminRobot[]>([])
   const [deliveries, setDeliveries] = useState<ActiveDelivery[]>([])
@@ -25,6 +25,8 @@ export function useRobotControl() {
   const [error, setError] = useState<string | null>(null)
   // 로봇 id → 지나온 점들. 1초마다 늘어나서 state 대신 ref (그리기는 live 가 바뀔 때 같이 일어남)
   const trailsRef = useRef(new Map<number, [number, number][]>())
+  // 로봇 id → 마지막으로 받은 단계. 단계가 바뀌면(가게로 → 고객에게) 지나온 길을 새로 시작, 거점 복귀는 안 그림 (DUDU-139)
+  const phasesRef = useRef(new Map<number, RobotLocation['phase']>())
 
   useEffect(() => {
     let alive = true
@@ -37,7 +39,10 @@ export function useRobotControl() {
           setError(null)
           // 배달·거점 복귀가 끝난 로봇은 지나온 길을 지움 (다음에 움직일 때 새로 그림)
           robotList.forEach((robot) => {
-            if (robot.status !== 'DELIVERING' && robot.status !== 'RETURNING') trailsRef.current.delete(robot.robotId)
+            if (robot.status !== 'DELIVERING' && robot.status !== 'RETURNING') {
+              trailsRef.current.delete(robot.robotId)
+              phasesRef.current.delete(robot.robotId)
+            }
           })
         })
         .catch((e) => {
@@ -56,10 +61,17 @@ export function useRobotControl() {
     () =>
       subscribeRobots({
         onLocation: (location) => {
-          const trail = trailsRef.current.get(location.robotId) ?? []
-          const last = trail[trail.length - 1]
-          if (!last || last[0] !== location.lat || last[1] !== location.lng) {
-            trailsRef.current.set(location.robotId, [...trail, [location.lat, location.lng] as [number, number]].slice(-TRAIL_MAX))
+          // 지금 단계에서 지나온 길만 그림: 갔던 길과 돌아오는 길이 겹쳐 그려지지 않게
+          const phaseChanged = phasesRef.current.get(location.robotId) !== location.phase
+          phasesRef.current.set(location.robotId, location.phase)
+          if (location.phase === 'TO_HUB') {
+            trailsRef.current.delete(location.robotId) // 거점 복귀는 길을 그리지 않음 (배달 경로만 보이게)
+          } else {
+            const trail = phaseChanged ? [] : (trailsRef.current.get(location.robotId) ?? [])
+            const last = trail[trail.length - 1]
+            if (!last || last[0] !== location.lat || last[1] !== location.lng) {
+              trailsRef.current.set(location.robotId, [...trail, [location.lat, location.lng] as [number, number]].slice(-TRAIL_MAX))
+            }
           }
           setLive((prev) => ({ ...prev, [location.robotId]: { ...location, receivedAt: Date.now() } }))
         },
