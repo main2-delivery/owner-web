@@ -15,6 +15,9 @@ import type { OrderTab } from '../../constants/order'
 import type { OrderStatus } from '../../types/common'
 import type { Order } from '../../types/order'
 
+// 서버 자동 거절 사유 (owner-server OwnerOrderService.AUTO_REJECT_REASON 과 같은 문구)
+const AUTO_REJECT_REASON = '주문이 많아 지금은 접수할 수 없어요'
+
 const REPEAT_MS = 20_000 // 접수 안 한 신규 주문이 있으면 20초마다 다시 알림
 const ACTIVE: OrderStatus[] = ['PENDING', 'ACCEPTED', 'COOKING', 'COOKED']
 
@@ -85,6 +88,17 @@ export default function OrderAlertCenter() {
           onClick: () => openOrder(o.id, 'NEW'),
         }),
       )
+    }
+
+    // 바쁨 모드 자동 거절(서버): 신규 → 거절로 넘어간 걸 바로 보이게 토스트 + 신규 탭이 비면 거절 탭으로 이동
+    const autoRejected = board.orders.filter(
+      (o) => o.status === 'REJECTED' && prev.get(o.id) === 'PENDING' && o.rejectReason === AUTO_REJECT_REASON,
+    )
+    if (autoRejected.length > 0) {
+      void playSound('order-canceled')
+      setToast(`주문 ${autoRejected.length}건을 자동 거절했어요 · 주문 폭주 (거절 탭)`)
+      const current = boardRef.current
+      if (current.tab === 'NEW' && current.pendingOrders.length === 0) current.follow(autoRejected[0].id, 'REJECTED')
     }
 
     const canceled = board.orders.filter((o) => {
