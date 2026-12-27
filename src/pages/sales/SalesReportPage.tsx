@@ -83,6 +83,8 @@ export default function SalesReportPage() {
   const peakSales = Math.max(1, ...report.rows.map((r) => r.salesAmount))
   // 칸이 많으면(일 단위 3개월 = 90칸) 막대 위 숫자·아래 이름을 띄엄띄엄 보여 준다
   const labelEvery = Math.ceil(report.rows.length / 16)
+  // 칸이 많을수록 간격을 줄여 막대 굵기를 맞춤 (일 단위 6개월 183칸도 한 화면에)
+  const chartGap = report.rows.length > 120 ? 2 : report.rows.length > 45 ? 4 : 10
 
   return (
     <div className="page">
@@ -101,16 +103,19 @@ export default function SalesReportPage() {
           <h3>기간별 매출</h3>
           <span className="muted">{loading ? '불러오는 중…' : `${report.rows.length}칸 · 원`}</span>
         </div>
-        <div className="report-chart" role="img" aria-label="기간별 매출 막대 그래프">
+        <div className="report-chart" role="img" aria-label="기간별 매출 막대 그래프" style={{ gap: chartGap }}>
           {report.rows.map((row, i) => (
             <div
               key={row.periodStart}
               className={`report-col${row.salesAmount === peakSales ? ' peak' : ''}${row.salesAmount === 0 ? ' empty' : ''}`}
               title={`${row.periodStart} ~ ${row.periodEnd} · ${formatWon(row.salesAmount)} · ${row.orderCount}건`}
             >
-              {i % labelEvery === 0 && row.salesAmount > 0 && <span className="report-value">{shortWon(row.salesAmount)}</span>}
-              <span className="report-bar" style={{ height: `${(row.salesAmount / peakSales) * 78}%` }} />
-              <span className="report-label">{i % labelEvery === 0 ? rowLabel(report.unit, row) : ' '}</span>
+              {/* 막대 칸 + 날짜 칸(높이 고정): 라벨이 있든 없든 모든 막대가 같은 바닥선에서 시작 */}
+              <div className="report-bar-area">
+                {row.salesAmount === peakSales && row.salesAmount > 0 && <span className="report-value">{shortWon(row.salesAmount)}</span>}
+                <span className="report-bar" style={{ height: `${(row.salesAmount / peakSales) * 85}%` }} />
+              </div>
+              <span className="report-label">{i % labelEvery === 0 ? rowLabel(report.unit, row) : ''}</span>
             </div>
           ))}
         </div>
