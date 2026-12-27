@@ -1,4 +1,5 @@
 import { client } from '../client'
+import { idempotencyHeader } from '../../utils/requestId'
 import type { ApiResponse } from '../../types/common'
 import type {
   Inbound,
@@ -48,8 +49,9 @@ export const purchaseApi = {
     client.delete<ApiResponse<null>>(`${base(storeId)}/ingredient-suppliers/${ingredientSupplierId}`).then(() => undefined),
 
   // 입고 (송장 단위). 목록은 최신순, 커서 페이징
-  createInbound: (storeId: number, req: InboundCreateRequest) =>
-    client.post<ApiResponse<Inbound>>(`${base(storeId)}/inbounds`, req).then(data),
+  // requestId: 멱등 키. 같은 번호로 다시 보내면 서버가 새로 입고하지 않고 첫 결과를 돌려준다
+  createInbound: (storeId: number, req: InboundCreateRequest, requestId?: string) =>
+    client.post<ApiResponse<Inbound>>(`${base(storeId)}/inbounds`, req, idempotencyHeader(requestId)).then(data),
   getInbounds: (storeId: number, filter: InboundFilter, before?: number, size = 20) =>
     client.get<ApiResponse<InboundPage>>(`${base(storeId)}/inbounds`, { params: { ...filter, before, size } }).then(data),
   getInbound: (storeId: number, inboundId: number) =>
@@ -70,6 +72,6 @@ export const purchaseApi = {
     client.post<ApiResponse<PurchaseOrder>>(`${base(storeId)}/purchase-orders/${id}/confirm`).then(data),
   cancelPurchaseOrder: (storeId: number, id: number) =>
     client.post<ApiResponse<PurchaseOrder>>(`${base(storeId)}/purchase-orders/${id}/cancel`).then(data),
-  receivePurchaseOrder: (storeId: number, id: number, req: PurchaseOrderReceiveRequest) =>
-    client.post<ApiResponse<PurchaseOrder>>(`${base(storeId)}/purchase-orders/${id}/receive`, req).then(data),
+  receivePurchaseOrder: (storeId: number, id: number, req: PurchaseOrderReceiveRequest, requestId?: string) =>
+    client.post<ApiResponse<PurchaseOrder>>(`${base(storeId)}/purchase-orders/${id}/receive`, req, idempotencyHeader(requestId)).then(data),
 }

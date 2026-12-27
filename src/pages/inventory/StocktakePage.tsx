@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { newRequestId } from '../../utils/requestId'
 import { Link } from 'react-router'
 import PageHeader from '../../components/common/PageHeader'
 import Button from '../../components/common/Button'
@@ -25,6 +26,7 @@ export default function StocktakePage() {
   const [counted, setCounted] = useState<Record<number, string>>({})
   const [reasons, setReasons] = useState<Record<number, string>>({})
   const [failed, setFailed] = useState<Record<number, string>>({})
+  const requestIds = useRef<Record<number, string>>({}) // 재료별 조정 요청 번호 (멱등 키)
   const [saving, setSaving] = useState(false)
   const [suggestionDone, setSuggestionDone] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -51,7 +53,10 @@ export default function StocktakePage() {
     let same = 0
     for (const i of filled) {
       try {
-        const r = await inv.adjust(i.id, Number(counted[i.id]), reasons[i.id])
+        // 재료마다 요청 번호: 실패해서 다시 저장해도 같은 번호 → 첫 요청이 사실 저장됐으면 서버가 그 결과를 돌려줌 (원장 한 번만)
+        const requestId = (requestIds.current[i.id] ??= newRequestId())
+        const r = await inv.adjust(i.id, Number(counted[i.id]), reasons[i.id], requestId)
+        delete requestIds.current[i.id]
         if (r.delta === 0) same++
         else changed++
       } catch (e) {
@@ -128,7 +133,10 @@ export default function StocktakePage() {
                     reason={reasons[i.id] ?? ''}
                     reasons={adjustReasons}
                     error={failed[i.id]}
-                    onCount={(v) => setCounted({ ...counted, [i.id]: v })}
+                    onCount={(v) => {
+                      delete requestIds.current[i.id] // 센 값을 바꾸면 새 요청
+                      setCounted({ ...counted, [i.id]: v })
+                    }}
                     onReason={(v) => setReasons({ ...reasons, [i.id]: v })}
                   />
                 ))}

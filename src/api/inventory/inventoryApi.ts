@@ -1,4 +1,5 @@
 import { client } from '../client'
+import { idempotencyHeader } from '../../utils/requestId'
 import type { ApiResponse } from '../../types/common'
 import type {
   AdjustReason,
@@ -50,9 +51,10 @@ export const inventoryApi = {
   createCustomColumn: (storeId: number, req: CustomColumnCreateRequest) =>
     client.post<ApiResponse<CustomColumn>>(`${base(storeId)}/custom-columns`, req).then((r) => r.data.data),
   // 재고 조정 (실사 보정 · 폐기 · 분실): 실제 수량 + 사유. 수량은 원장을 거쳐서만 바뀐다
-  adjust: (storeId: number, ingredientId: number, req: AdjustRequest) =>
+  // requestId: 멱등 키. 같은 번호로 다시 보내면 서버가 다시 조정하지 않고 첫 결과를 돌려준다
+  adjust: (storeId: number, ingredientId: number, req: AdjustRequest, requestId?: string) =>
     client
-      .post<ApiResponse<AdjustResult>>(`${base(storeId)}/ingredients/${ingredientId}/adjust`, req)
+      .post<ApiResponse<AdjustResult>>(`${base(storeId)}/ingredients/${ingredientId}/adjust`, req, idempotencyHeader(requestId))
       .then((r) => r.data.data),
   getAdjustReasons: (storeId: number) =>
     client.get<ApiResponse<AdjustReason[]>>(`${base(storeId)}/adjust-reasons`).then((r) => r.data.data),

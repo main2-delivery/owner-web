@@ -185,8 +185,8 @@ export default function InboundsPage() {
           ingredients={inv.ingredients}
           suppliers={sup.suppliers}
           onClose={() => setCreating(false)}
-          onSubmit={async (req) => {
-            const saved = await purchaseApi.createInbound(store.storeId, req)
+          onSubmit={async (req, requestId) => {
+            const saved = await purchaseApi.createInbound(store.storeId, req, requestId)
             await inv.refresh()
             setCreating(false)
             setVersion((v) => v + 1)

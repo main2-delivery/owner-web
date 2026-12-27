@@ -132,8 +132,8 @@ export function useInventory() {
     // 목업에서는 입고를 화면 안에서만 바꾼다 (서버 입고는 purchaseApi.createInbound → refresh)
     canChangeStock: source === 'mock',
     // 조정: 실제로 센 수량으로 맞춘다. 서버가 차이를 계산해 원장에 남기고, 바뀐 수량을 돌려준다
-    adjust: async (id: number, actualStock: number, reason: string) => {
-      const result = await inventoryApi.adjust(store.storeId, id, { actualStock, reason })
+    adjust: async (id: number, actualStock: number, reason: string, requestId?: string) => {
+      const result = await inventoryApi.adjust(store.storeId, id, { actualStock, reason }, requestId)
       ingredients.set((prev) => prev.map((i) => (i.id === id ? { ...i, stock: result.stockAfter } : i)))
       return result
     },
